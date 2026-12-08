@@ -78,6 +78,23 @@
     return r.accessToken;
   }
 
+  /** 쓰기용 토큰 (물어보기 공용 학습 파일 저장용) — 읽기 토큰과 따로 받아서, 읽기만 하는 화면은 그대로 둔다.
+   *  처음 한 번 '쓰기 권한' 동의 창이 뜰 수 있다. interactive=false 면 창 없이 시도만 한다 */
+  const WRITE_SCOPES = ['Sites.ReadWrite.All'];
+  async function tokenWrite(interactive) {
+    const app = await getApp();
+    const acc = accountOf(app);
+    if (acc) {
+      try { return (await app.acquireTokenSilent({ scopes: WRITE_SCOPES, account: acc })).accessToken; }
+      catch (e) { if (!interactive) { e.needLogin = true; throw e; } }
+    } else if (!interactive) { const e = new Error('쉐어포인트 로그인이 필요합니다'); e.needLogin = true; throw e; }
+    return (await app.acquireTokenPopup({ scopes: WRITE_SCOPES, account: acc || undefined })).accessToken;
+  }
+  /** 로그인한 사람 이름 */
+  async function userName() {
+    try { const a = accountOf(await getApp()); return a ? (a.name || a.username || '') : ''; } catch (e) { return ''; }
+  }
+
   /** 이 브라우저에 로그인 기록이 있는지 (창을 띄우지 않고 자동으로 가져와도 되는지) */
   async function signedIn() {
     try { return !!accountOf(await getApp()); } catch (e) { return false; }
@@ -134,6 +151,17 @@
     return { meta: m, bytes: await res.arrayBuffer() };
   }
 
+  /** 텍스트 파일 올리기(덮어쓰기). eTag 를 주면 그 사이 남이 고쳤을 때 412 오류로 알려 준다 (덮어쓰지 않음).
+   *  eTag 가 null 이면 새 파일로만 만든다(이미 있으면 412). 돌려주는 값: 올린 파일 정보 */
+  async function upload(path, text, eTag, interactive) {
+    const t = await tokenWrite(interactive);
+    const h = { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json; charset=utf-8' };
+    if (eTag) h['If-Match'] = eTag; else if (eTag === null) h['If-None-Match'] = '*';
+    const res = await fetch((await itemUrl(path, t)) + ':/content', { method: 'PUT', headers: h, body: text });
+    if (!res.ok) throw await httpError(res, path);
+    return res.json();
+  }
+
   /** 보고서 최신 파일 경로. 예) reportPath('태성정밀', '재고현황') */
   function reportPath(company, report) {
     return `${company}/${report}/${report}_최신.xlsx`;
@@ -155,5 +183,5 @@
     return s.trim().slice(0, 400);
   }
 
-  window.MmsSp = { CFG, COMPANIES, token, signedIn, meta, download, reportPath, errorText };
+  window.MmsSp = { CFG, COMPANIES, token, tokenWrite, userName, signedIn, meta, download, upload, reportPath, errorText };
 })();
