@@ -136,6 +136,25 @@
   form.ask button{border:0; background:var(--accent); color:var(--accent-ink); font-weight:800; border-radius:10px; padding:0 18px; font-size:14px}
   form.ask button:disabled{opacity:.5; cursor:wait}
   .typing{font-size:12px; color:var(--muted)}
+  .tabs{display:flex; gap:4px; background:rgba(255,255,255,.08); border-radius:10px; padding:3px}
+  .tab{border:0; background:none; color:#c9d6da; font:inherit; font-size:13px; font-weight:700; padding:6px 12px; border-radius:8px; cursor:pointer}
+  .tab.on{background:#fbfdfd; color:var(--navy)}
+  body.guide-on #chat, body.guide-on #chips, body.guide-on #askForm{display:none}
+  .guide{flex:1; overflow:auto; min-height:0; padding:8px 4px 40px; line-height:1.7; color:var(--ink); font-size:14px}
+  .guide h2{font-size:22px; margin:6px 0 4px}
+  .guide h3{font-size:16.5px; margin:26px 0 8px; padding-top:10px; border-top:1px solid var(--border); scroll-margin-top:12px}
+  .guide .lead{color:var(--muted)}
+  .guide code{background:var(--surface-2); border:1px solid var(--border); border-radius:6px; padding:1px 6px; font-size:12.5px; white-space:nowrap}
+  .guide ol, .guide ul{padding-left:22px} .guide li{margin:3px 0}
+  .g-toc{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 4px}
+  .g-toc a{font-size:12.5px; font-weight:700; color:var(--accent); text-decoration:none; border:1px solid var(--border); border-radius:999px; padding:4px 11px; background:var(--surface)}
+  .g-t{border-collapse:collapse; width:100%; font-size:13px; background:var(--surface)}
+  .g-t th{background:var(--surface-2); color:var(--muted); text-align:left; padding:7px 9px; border-bottom:1px solid var(--border)}
+  .g-t td{padding:7px 9px; border-bottom:1px solid var(--border); vertical-align:top}
+  .g-t td:first-child{font-weight:700; white-space:nowrap}
+  .g-chips{display:flex; flex-wrap:wrap; gap:6px} .g-chips span{font-size:12.5px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:3px 10px}
+  .g-note{color:var(--muted); font-size:13px}
+  .g-faq dt{font-weight:800; margin-top:12px} .g-faq dd{margin:4px 0 0 0; color:var(--body, var(--ink))}
   @media (max-width:640px){ .top .sub{display:none} .msg{max-width:96%} }
 </style>
 </head>
@@ -146,11 +165,94 @@
     <h1>물어보기</h1>
     <span class="sub">재고 · 판매 · 구매 · BOM · 주문 · 입고</span>
     <span class="grow"></span>
+    <nav class="tabs" id="tabs"><button type="button" class="tab on" data-tab="chat">💬 물어보기</button><button type="button" class="tab" data-tab="guide">📖 설명서</button></nav>
     <button class="conn" id="connBtn" type="button">☁ 회사 계정으로 연결</button>
   </div>
 </header>
 <div class="status" id="status">자료를 불러오기 전입니다.</div>
 <main>
+<section id="guide" class="guide" hidden>
+  <h2>📖 물어보기 설명서</h2>
+  <p class="lead">이카운트 자료(재고 · 판매 · 구매 · BOM · 주문)와 발주현황을 말로 물어보면 표로 답해 주는 화면입니다. 자료는 회사 PC의 MMS가 평일 07~19시 매시간 쉐어포인트에 올린 최신 파일을 씁니다.</p>
+
+  <nav class="g-toc">
+    <a href="#g1">1. 시작하기</a><a href="#g2">2. 물어볼 수 있는 것</a><a href="#g3">3. 기간 말하는 법</a><a href="#g4">4. 품목 찾기 요령</a>
+    <a href="#g5">5. 숫자 기준</a><a href="#g6">6. 원하는 답이 안 나올 때</a><a href="#g7">7. 자주 묻는 것</a>
+  </nav>
+
+  <h3 id="g1">1. 시작하기</h3>
+  <ol>
+    <li>처음 한 번 위쪽 <b>☁ 회사 계정으로 연결</b>을 눌러 회사 마이크로소프트 계정으로 로그인합니다.</li>
+    <li>다음부터는 열기만 하면 자동으로 연결됩니다. 처음 불러올 때 30초쯤 걸리고, 그 뒤엔 바뀐 파일만 받아 빠릅니다.</li>
+    <li>아래 입력 칸에 질문을 쓰고 <b>보내기</b> (또는 Enter). 아래 버튼(지난달 판매 TOP10 등)을 눌러도 됩니다.</li>
+    <li>답 안의 <b>품목코드 버튼</b>을 누르면 그 품목을 자세히 보여 줍니다.</li>
+  </ol>
+
+  <h3 id="g2">2. 물어볼 수 있는 것</h3>
+  <table class="g-t">
+    <tr><th>알고 싶은 것</th><th>이렇게 물어보세요</th><th>보여 주는 것</th></tr>
+    <tr><td>재고 · 버틸 기간</td><td><code>717062 재고</code> · <code>717062 몇 개월 버텨?</code></td><td>현재고(불량창고 제외), 월 예측, 확정 주문, 버틸 기간(위험·주의·여유)</td></tr>
+    <tr><td>판매 순위</td><td><code>지난달 판매 상위 10</code> · <code>올해 플로우텍 판매 상위 20</code></td><td>품목별 수량·금액 순위</td></tr>
+    <tr><td>거래처 판매</td><td><code>올해 대림바스 판매</code></td><td>그 거래처에 판 품목 순위</td></tr>
+    <tr><td>품목 판매</td><td><code>717062 최근 6개월 판매</code> · <code>24년~25년 TP-G8109 판매현황</code></td><td>합계, 월별 막대, 주요 판매처</td></tr>
+    <tr><td>구매 단가</td><td><code>717062 최근 구매 단가</code> · <code>태희금속 구매</code></td><td>최근 구매 내역, 원화 단가, 외화(USD·CNY) 단가</td></tr>
+    <tr><td>월 마감금액</td><td><code>10월 마감금액</code> · <code>대림바스 10월 마감</code> · <code>태희금속 지난달 매입 마감</code></td><td>회사별·거래처별 판매·구매 공급가액 합계</td></tr>
+    <tr><td>BOM · 생산</td><td><code>FI4229 BOM 부족</code> · <code>FI4229 500개 만들려면?</code></td><td>들어가는 부품과 부족 수량</td></tr>
+    <tr><td>받은 주문(확정 주문)</td><td><code>대림바스 주문</code> · <code>717062 주문</code> · <code>대림바스 발주서현황</code></td><td>미출고 주문, 납기, 진행 상태</td></tr>
+    <tr><td>입고 예정 · 우리가 낸 발주</td><td><code>이번 주 입고</code> · <code>11월 입고 예정</code> · <code>Huihang 발주</code></td><td>발주현황 대시보드의 입고 예정 건</td></tr>
+    <tr><td>품목코드 목록</td><td><code>조하 품목코드 리스트</code> · <code>반제품 목록</code></td><td>품명·구매처로 찾은 품목코드와 재고</td></tr>
+  </table>
+
+  <h3 id="g3">3. 기간 말하는 법</h3>
+  <p>질문에 기간을 붙이면 그 기간으로 계산합니다. 안 붙이면 질문마다 정해진 기본 기간(판매는 최근 12개월, 마감은 지난달 등)을 씁니다.</p>
+  <div class="g-chips"><span>오늘</span><span>어제</span><span>이번 주</span><span>지난주</span><span>이번 달</span><span>지난달</span><span>올해</span><span>작년</span><span>상반기</span><span>3분기</span><span>최근 6개월</span><span>지난 2주</span><span>10월</span><span>2025년 3월</span><span>25년</span><span>24년~25년</span><span>2025-03-01~2025-04-15</span><span>3월 1일부터 5월 31일까지</span></div>
+
+  <h3 id="g4">4. 품목 찾기 요령</h3>
+  <ul>
+    <li><b>코드 앞부분만</b> 써도 됩니다. <code>717088</code> → 717088.0 · .B · .BN … 관련 품목을 한꺼번에 보여 줍니다.</li>
+    <li>후보가 여러 개면 <b>고르기 버튼</b>이 나옵니다. <code>모든 품목</code>이라고 쓰면 전부 한 표로 보여 줍니다.</li>
+    <li>품명 일부나 구매처 이름으로도 찾습니다. 예) <code>조하 등록된 제품 품목코드</code></li>
+    <li>회사만 보고 싶으면 질문에 <code>태성</code> 또는 <code>플로우텍</code>을 넣으세요.</li>
+  </ul>
+
+  <h3 id="g5">5. 숫자 기준</h3>
+  <ul>
+    <li><b>재고</b>: 창고별 재고에서 이름에 '불량'이 들어간 창고는 뺍니다.</li>
+    <li><b>판매·구매</b>: 그룹사 사이 거래(태성정밀 ↔ 플로우텍)는 뺍니다.</li>
+    <li><b>금액</b>: 이카운트의 <b>공급가액</b>(부가세 별도) 기준입니다. 해외 구매는 원화 공급가액 ÷ 수량으로 원화 단가를 보여 줍니다.</li>
+    <li><b>합금·잉곳·광재</b>(Zn, Al, INGOT 등)는 순위·목록에서 뺍니다. 넣고 싶으면 <code>잉곳 포함</code>이라고 쓰세요.</li>
+    <li><b>버틸 기간</b> = (현재고 − 확정 주문) ÷ 월 예측. 2개월 미만 <b>위험</b>, 4개월 미만 <b>주의</b>.</li>
+  </ul>
+
+  <h3 id="g6">6. 원하는 답이 안 나올 때 — 직접 가르치기</h3>
+  <ol>
+    <li>답 아래 <b>✏️ 원하는 답이 아니에요</b>를 누릅니다. (답을 못 찾았으면 <b>✏️ 이렇게 찾아줘</b>)</li>
+    <li>창이 뜨면 질문에서 짐작한 조건이 미리 골라져 있습니다. 필요한 것만 바꾸세요.
+      <ul>
+        <li><b>자료</b>: 판매 / 구매 / 재고 / 받은 주문 / 발주·입고 예정</li>
+        <li><b>기간</b>: 질문에서 읽기 · 직접 정하기 · 전체 기간</li>
+        <li><b>거래처 · 품목 · 회사</b>: 일부만 써도 됩니다</li>
+        <li><b>묶어서 보기</b>: 합계만 / 거래처별 / 품목별 / 월별 · <b>보여줄 값</b>: 수량 + 금액 / 수량만 / 금액만</li>
+      </ul></li>
+    <li>미리보기가 원하는 모양이면 <b>💾 이 질문으로 저장</b>. 다음부터 같은 질문은 그 방식으로 바로 답합니다.<br>
+      <span class="g-note">날짜·기간 말은 빼고 비교합니다. <code>10월 거래처별 매출</code>로 저장하면 <code>11월 거래처별 매출</code>도 같은 방식(11월 기준)으로 답합니다.</span></li>
+    <li><b>단어 뜻 가르치기</b>(같은 창 아래): <code>마감 → 판매 금액</code>처럼 넣어 두면 질문 속 그 말을 바꿔 읽습니다.</li>
+    <li>위쪽 버튼 줄의 <b>📝 안 된 질문</b>에 답을 못 찾았거나 '원하는 답이 아니에요'를 누른 질문이 모입니다. 질문을 누르면 바로 고르기 창이 열리고, <b>📋 모두 복사</b>로 담당자(Claude)에게 한꺼번에 고쳐 달라고 보낼 수 있습니다.</li>
+  </ol>
+  <p class="g-note">저장한 질문 · 단어 뜻 · 안 된 질문은 <b>지금 쓰는 브라우저에만</b> 저장됩니다. 다른 PC나 다른 직원과는 공유되지 않습니다. 고르기 창 <b>저장한 질문</b> 목록에서 지울 수 있습니다.</p>
+
+  <h3 id="g7">7. 자주 묻는 것</h3>
+  <dl class="g-faq">
+    <dt>숫자가 이카운트와 다르게 나와요.</dt>
+    <dd>위쪽 상태 줄의 <b>재고 기준 시각</b>을 확인하세요. 자료는 매시간 갱신이라 방금 입력한 전표는 다음 정각 이후에 반영됩니다. 그룹사 거래·불량창고 제외 기준(5번)도 확인하세요.</dd>
+    <dt>"자료를 아직 불러오지 못했어요"가 나와요.</dt>
+    <dd>위쪽 <b>☁ 회사 계정으로 연결</b>(또는 <b>⟳ 새로 불러오기</b>)을 누르세요.</dd>
+    <dt>최신 자료로 다시 받고 싶어요.</dt>
+    <dd><b>⟳ 새로 불러오기</b>를 누르면 바뀐 파일만 다시 받습니다. 화면이 이상하면 <b>Ctrl+Shift+R</b>(강력 새로고침).</dd>
+    <dt>회사 자료가 밖으로 나가나요?</dt>
+    <dd>아니요. 쉐어포인트에서 받은 자료는 이 브라우저 안에서만 계산하고, 다른 곳으로 보내지 않습니다.</dd>
+  </dl>
+</section>
   <div id="chat"></div>
   <div class="chips" id="chips"></div>
   <form class="ask" id="askForm" autocomplete="off">
@@ -1048,6 +1150,17 @@ async function start(interactive){
 }
 $("#connBtn").addEventListener("click", ()=>{ DB=null; start(true); });
 renderChips();
+// 탭: 물어보기 / 설명서 (마지막에 본 탭 기억)
+function showTab(t){
+  document.body.classList.toggle("guide-on", t==="guide");
+  $("#guide").hidden = t!=="guide";
+  document.querySelectorAll("#tabs .tab").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
+  try{ localStorage.setItem("ask_tab", t); }catch(e){}
+  if(t==="chat"){ const q=$("#q"); if(q && !q.disabled) q.focus(); } else window.scrollTo(0,0);
+}
+$("#tabs").addEventListener("click", e=>{ const b=e.target.closest(".tab"); if(b) showTab(b.dataset.tab); });
+$("#guide").addEventListener("click", e=>{ const a=e.target.closest(".g-toc a"); if(a){ e.preventDefault(); const t=document.querySelector(a.getAttribute("href")); if(t) t.scrollIntoView({behavior:"smooth"}); } });
+try{ if(localStorage.getItem("ask_tab")==="guide") showTab("guide"); }catch(e){}
 (async()=>{
   if(!window.MmsSp){ setStatus("⚠ 이 파일에서는 쉐어포인트에 연결할 수 없어요. 인터넷 주소로 열어 주세요."); return; }
   try{ if(await MmsSp.signedIn()) start(false); else say("위의 <b>☁ 회사 계정으로 연결</b>을 눌러 회사 마이크로소프트 계정으로 로그인해 주세요. 한 번만 하면 다음부터는 바로 열려요.", "bot"); }
