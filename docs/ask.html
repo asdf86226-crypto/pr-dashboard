@@ -397,7 +397,9 @@ const BAD_WH=/불량/;
 const coName=v=>erpNorm(v).replace(/\s+/g,"").replace(/㈜|\(주\)|주\)|\(유\)|유\)|주식회사|유한회사/g,"");
 const isGroup=v=>GROUPCO.indexOf(coName(v))>=0;
 const REPORTS=["품목정보","창고별재고현황","재고현황","판매현황_전체","구매현황_전체","BOM","주문서현황"];
-const PO_PATH="발주현황/발주현황.json";   // 발주현황 대시보드가 파워오토메이트로 올려 두는 발주 목록(있으면)
+// 발주현황 대시보드가 파워오토메이트로 올려 두는 발주 목록(있으면). 새 자리(오정민매니저 폴더)를 먼저 보고, 없으면 예전 자리
+const PO_PATHS=["오정민매니저/발주현황/발주현황.json", "발주현황/발주현황.json"];
+let PO_PATH=PO_PATHS[0];
 let DB=null;
 // 합금 원료 · 잉곳 · 광재는 담당 품목이 아니라 기본으로 뺀다 (구매요청 대시보드와 같은 목록 + 품명에 잉곳·광재)
 // 질문에 '잉곳 포함'이라고 쓰면 넣어서 답한다.
@@ -435,7 +437,8 @@ async function loadAll(interactive){
   // 창고별재고현황이 있는 회사는 재고현황(전체 합계)을 쓰지 않는다
   for(let i=metas.length-1;i>=0;i--){ const m=metas[i];
     if(m.rep==="재고현황" && metas.some(x=>x.co===m.co && x.rep==="창고별재고현황")) metas.splice(i,1); }
-  let poMeta=null; try{ poMeta=await MmsSp.meta(PO_PATH, false); }catch(e){}
+  let poMeta=null;
+  for(const pp of PO_PATHS){ try{ poMeta=await MmsSp.meta(pp, false); PO_PATH=pp; break; }catch(e){} }
   const sig=metas.map(m=>m.meta.eTag).join("|")+"|"+(poMeta?poMeta.eTag:"");
   const cached=await idbGet("db");
   if(cached && cached.sig===sig && cached.ver===VER){ DB=cached.db; return DB; }
