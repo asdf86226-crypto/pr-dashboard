@@ -99,6 +99,25 @@
   .tag.amb{background:color-mix(in srgb,var(--risk-2) 18%,transparent); color:var(--risk-2)}
   .tag.ok{background:color-mix(in srgb,var(--risk-3) 16%,transparent); color:var(--risk-3)}
   .msg.bot .pick{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+  .teach-foot{margin-top:10px; padding-top:8px; border-top:1px dashed var(--border)}
+  .teach-foot .chip{font-size:11.5px; color:var(--muted)}
+  .teach-ov{position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:50; display:flex; justify-content:center; align-items:flex-start; overflow:auto; padding:24px 12px}
+  .teach{background:var(--surface); color:var(--ink); border-radius:14px; width:min(820px,100%); padding:18px 20px; box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .teach-h{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; font-size:16px}
+  .teach label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); font-weight:600}
+  .teach label.full{margin-bottom:10px}
+  .teach label.ck{flex-direction:row; align-items:center; gap:6px}
+  .teach input:not([type=checkbox]), .teach select{font:inherit; font-size:13.5px; color:var(--ink); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:7px 9px}
+  .teach-g{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px 12px}
+  .teach-prev{max-width:100%; margin:14px 0 10px; box-shadow:none; max-height:40vh; overflow:auto}
+  .teach-a{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px}
+  .chip.pri{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+  .teach-sub{margin-top:14px; padding-top:10px; border-top:1px solid var(--border); font-size:13px}
+  .teach-row{display:flex; gap:6px; align-items:center; margin:6px 0}
+  .teach-row input{flex:1; min-width:0}
+  .tag-a, .tag-r{display:inline-flex; gap:6px; align-items:center; font-size:12.5px; background:var(--surface-2); border-radius:999px; padding:3px 10px; margin:3px 4px 0 0}
+  .tag-r{display:flex; border-radius:8px}
+  .tag-a button, .tag-r button{border:0; background:none; color:var(--muted); cursor:pointer; font-size:12px}
   .chip{border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:12.5px; font-weight:600;
     padding:6px 11px; border-radius:999px}
   .chip:hover{border-color:var(--accent); color:var(--accent)}
@@ -523,9 +542,10 @@ const noDates=q=>normYears(q).replace(DATE_RE," ");
 function topN(q, def){ const m=q.match(/(?:top|TOP|상위)\s*(\d+)|(\d+)\s*(?:위|개|등)/); return m ? Math.min(50, +(m[1]||m[2])) : def; }
 
 function answer(qRaw){
-  const q=qRaw.trim();
-  INCL_ALLOY=/(잉곳|합금|광재)\s*(도\s*)?포함/.test(q);
   if(!DB) return "자료를 아직 불러오지 못했어요. 위의 <b>☁ 회사 계정으로 연결</b>을 눌러 주세요.";
+  const sv=savedAnswer(qRaw.trim()); if(sv) return sv;          // ✏️ 직접 가르쳐 저장한 질문이면 그 방식으로
+  const q=applyAlias(qRaw.trim());                               // 가르친 단어 뜻으로 바꿔 읽기
+  INCL_ALLOY=/(잉곳|합금|광재)\s*(도\s*)?포함/.test(q);
   if(/^(도움|도움말|help|\?|사용법|뭘?\s*물어)/i.test(q)) return helpHtml();
   if(LAST_PICK && /^(모든|전부|모두|다)\s*(품목|제품|보기|보여|$)/.test(q.replace(/\s+/g," ").trim())){
     const lp=LAST_PICK; const extra=q.replace(/^(모든|전부|모두|다)\s*(품목|제품)?/,"").trim()||lp.intent||"";
@@ -813,12 +833,176 @@ function helpHtml(){
       <tr><td>입고 예정 · 발주</td><td><code>이번 주 입고</code>, <code>11월 입고 예정</code>, <code>Huihang 발주</code></td></tr>
       <tr><td>품목코드 목록</td><td><code>조하 품목코드 리스트</code>, <code>조하 등록된 제품 품목코드</code>, <code>반제품 목록</code></td></tr>
       <tr><td>월 마감금액</td><td><code>10월 마감금액</code>, <code>대림바스 10월 마감</code>, <code>태희금속 지난달 매입 마감</code></td></tr>
+      <tr><td>원하는 답이 안 나올 때</td><td>답 아래 <b>✏️ 원하는 답이 아니에요</b> → 자료·기간·거래처·묶기를 골라 <b>저장</b>하면 다음부터 바로 답해요</td></tr>
       <tr><td>받은 주문서</td><td><code>대림바스 발주서현황</code>, <code>대림바스 지난달 주문</code></td></tr>
     </table>
     <div class="sm">품목코드만 써도 한눈에 보여 드려요. 코드 일부나 품명으로 써도 비슷한 품목을 찾아 드려요.<br>
       <b>기간</b>도 붙일 수 있어요: 오늘 · 어제 · 그제 · 이번 주 · 지난주 · 이번 달 · 지난달 · 올해 · 작년 · 상반기 · 3분기 ·
       지난 5개월 · 최근 2주 · 2025년 · 작년 3월 · 2025년 3월 1일부터 5월 31일까지 · 2025-03-01~2025-04-15</div>`;
 }
+
+/* ===================== 직접 가르치기 · 안 된 질문 모으기 =====================
+ * AI 없이 이 브라우저 안에서만 동작한다.
+ *  · 단어 뜻: '마감' → '판매 금액' 처럼 질문 속 단어를 바꿔 읽는다 (ask_alias_v1)
+ *  · 저장한 질문: 화면에서 고른 조건(자료·기간·거래처·품목·묶기)을 질문 문장에 묶어 둔다.
+ *    날짜·기간 말은 빼고 비교하므로 '10월 마감금액'으로 저장하면 '11월 마감금액'도 같은 방식으로 답한다 (ask_rules_v1)
+ *  · 안 된 질문: 답을 못 찾았거나 '원하는 답이 아니에요'를 누른 질문을 모아 두고 복사할 수 있다 (ask_fail_v1) */
+const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+          set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
+const RULES_KEY="ask_rules_v1", ALIAS_KEY="ask_alias_v1", FAIL_KEY="ask_fail_v1";
+const PERIOD_WORDS=/(오늘|금일|어제|그제|그저께|엊그제|내일|이번\s*주|금주|지난\s*주|저번\s*주|전주|다음\s*주|차주|이번\s*달|이달|금월|지난\s*달|저번\s*달|전월|다음\s*달|내달|익월|올해|금년|이번\s*해|작년|전년|지난\s*해|재작년|내년|상반기|하반기|[1-4]\s*분기|(최근|지난|요즘)\s*\d+\s*(개월|주|일|년)|\d+\s*개월\s*(간|동안|치)?|부터|까지|~)/g;
+function applyAlias(q){ let s=q; LS.get(ALIAS_KEY,[]).forEach(a=>{ if(a.from) s=s.split(a.from).join(a.to||""); }); return s; }
+function tmplKey(q){ return noDates(applyAlias(q)).replace(PERIOD_WORDS," ").replace(/[\s?!.,·]+/g,"").toLowerCase(); }
+function logFail(q, why){
+  const list=LS.get(FAIL_KEY,[]); const k=q.trim(); if(!k) return;
+  const ex=list.find(x=>x.q===k); if(ex){ ex.at=new Date().toISOString(); ex.n=(ex.n||1)+1; ex.why=why; }
+  else list.unshift({q:k, why, at:new Date().toISOString(), n:1});
+  LS.set(FAIL_KEY, list.slice(0,200)); renderTeachChip();
+}
+const SRC_LABEL={sales:"판매", buys:"구매", stock:"재고", orders:"받은 주문", pos:"발주·입고 예정"};
+const GRP_LABEL={none:"합계만", v:"거래처별", c:"품목별", m:"월별"};
+// 질문에서 조건을 어림해 고르기 화면의 처음 값을 정한다
+function guessSpec(q){
+  const s=applyAlias(q);
+  const src=/재고|버텨|남았/.test(s)?"stock":/발주|입고/.test(s)?"pos":/주문|수주|오더/.test(s)?"orders":/구매|매입|단가|샀/.test(s)?"buys":"sales";
+  const list = src==="buys" ? DB.supp : src==="orders" ? DB.orders.map(o=>o.v) : src==="pos" ? ((DB.pos&&DB.pos.items)||[]).map(x=>x.supplier) : DB.cust;
+  const who=src==="stock"?"":findName(list, s);
+  const codes=findCodes(noDates(s));
+  const co=/플로우텍|플로텍|flowtech/i.test(s)?"플로우텍":(/태성/.test(s)?"태성정밀":"");
+  const pr=period(s, null);
+  return {src, who:who||"", item:codes[0]||"", co, grp:/거래처별|업체별/.test(s)?"v":/품목별/.test(s)?"c":/월별/.test(s)?"m":"none",
+    val:/금액|마감|매출액|공급가/.test(s)?"a":"both", inclGroup:false,
+    pmode:"q", from:pr?pr.from:"", to:pr?pr.to:""};
+}
+// 고른 조건으로 계산해서 답 HTML 을 만든다
+function runSpec(spec, q){
+  const today=new Date().toISOString().slice(0,10);
+  let from="", to="", plabel="전체 기간";
+  if(spec.pmode==="q"){ const pr=period(applyAlias(q||""), spec.from?{from:spec.from,to:spec.to,label:spec.from+" ~ "+spec.to}:null); if(pr){ from=pr.from; to=pr.to; plabel=pr.label||(from+" ~ "+to); } }
+  else if(spec.pmode==="fixed"){ from=spec.from||""; to=spec.to||""; plabel=(from||"처음")+" ~ "+(to||"오늘"); }
+  const inP=d=>!d || ((!from||d>=from) && (!to||d<=to));
+  const whoK=coName(spec.who||""), itemK=String(spec.item||"").trim().toUpperCase();
+  const hitWho=v=>!whoK || coName(v).indexOf(whoK)>=0;
+  const hitItem=(c,n)=>!itemK || String(c||"").toUpperCase().indexOf(itemK)>=0 || String(n||"").toUpperCase().indexOf(itemK)>=0;
+  const nameOfC=c=>(DB.items[c]||{}).n||"";
+  let rows=[], dateOf=r=>"", whoOf=r=>"", codeOf=r=>"", qOf=r=>0, aOf=r=>0;
+  if(spec.src==="sales"||spec.src==="buys"){
+    rows=(spec.src==="sales"?DB.sales:DB.buys).filter(r=>(spec.inclGroup||!r.g) && (!spec.co||r.co===spec.co) && inP(r.d) && hitWho(r.v) && hitItem(r.c, nameOfC(r.c)) && !skip(r.c));
+    dateOf=r=>r.d; whoOf=r=>r.v; codeOf=r=>r.c; qOf=r=>r.q; aOf=r=>r.a;
+  }else if(spec.src==="orders"){
+    rows=DB.orders.filter(o=>!o.done && (!spec.co||o.co===spec.co) && inP(o.od||o.due) && hitWho(o.v) && hitItem(o.c, nameOfC(o.c)));
+    dateOf=o=>o.od||o.due; whoOf=o=>o.v; codeOf=o=>o.c; qOf=o=>o.q;
+  }else if(spec.src==="pos"){
+    rows=((DB.pos&&DB.pos.items)||[]).filter(x=>(!spec.co || (spec.co==="플로우텍"?x.kind==="해외":x.kind==="국내")) && inP(x.eta) && hitWho(x.supplier) && hitItem(x.code, x.name));
+    dateOf=x=>x.eta; whoOf=x=>x.supplier; codeOf=x=>x.code; qOf=x=>x.qty;
+  }else{
+    rows=Object.values(DB.items).filter(it=>it.hasS && hitWho(it.b) && hitItem(it.c, it.n) && !skip(it.c));
+    whoOf=it=>it.b; codeOf=it=>it.c; qOf=it=>it.s;
+  }
+  const hasA=spec.src==="sales"||spec.src==="buys";
+  const showQ=spec.val!=="a", showA=hasA && spec.val!=="q";
+  const totQ=rows.reduce((t,r)=>t+(+qOf(r)||0),0), totA=rows.reduce((t,r)=>t+(+aOf(r)||0),0);
+  const cond=[SRC_LABEL[spec.src], spec.src==="stock"?"":plabel, spec.co, spec.who&&("거래처: "+spec.who), spec.item&&("품목: "+spec.item)].filter(Boolean).map(esc).join(" · ");
+  let body="";
+  if(spec.grp==="none" && spec.src!=="stock"){
+    body=`<div class="big">${showQ?fmt(totQ)+"개":""}${showQ&&showA?" · ":""}${showA?won(totA):""}</div><div class="sm">${rows.length.toLocaleString()}건</div>`;
+  }else{
+    const key = spec.grp==="v" ? whoOf : spec.grp==="m" ? (r=>String(dateOf(r)||"").slice(0,7)) : codeOf;
+    const by={}; rows.forEach(r=>{ const k=key(r)||"-"; const o=by[k]=by[k]||{q:0,a:0,n:0}; o.q+=+qOf(r)||0; o.a+=+aOf(r)||0; o.n++; });
+    let list=Object.entries(by);
+    list.sort(spec.grp==="m" ? ((x,y)=>x[0].localeCompare(y[0])) : ((x,y)=>(showA?y[1].a-x[1].a:y[1].q-x[1].q)));
+    const head=spec.grp==="v"?(spec.src==="stock"?"구매처":"거래처"):spec.grp==="m"?"월":"품목";
+    body=`<table><tr><th>${head}</th><th class="n">건수</th>${showQ?'<th class="n">수량</th>':""}${showA?'<th class="n">금액(공급가액)</th>':""}</tr>`
+      + list.slice(0,100).map(([k,o])=>`<tr><td>${spec.grp==="c"?`<span class="mono">${esc(k)}</span> ${esc(nameOfC(k)||"")}`:esc(k)}</td><td class="n">${o.n.toLocaleString()}</td>${showQ?`<td class="n">${fmt(o.q)}</td>`:""}${showA?`<td class="n">${won(o.a)}</td>`:""}</tr>`).join("")
+      + `<tr><th>합계</th><th class="n">${rows.length.toLocaleString()}</th>${showQ?`<th class="n">${fmt(totQ)}</th>`:""}${showA?`<th class="n">${won(totA)}</th>`:""}</tr></table>`
+      + (list.length>100?`<div class="sm">외 ${list.length-100}개</div>`:"");
+  }
+  return `<h4>${cond}</h4>${body}<div class="sm">✏️ 직접 고른 조건으로 계산했어요${hasA&&!spec.inclGroup?" · 그룹사 내부거래 제외":""}</div>`;
+}
+function savedAnswer(q){
+  const r=LS.get(RULES_KEY,[]).find(x=>x.key===tmplKey(q));
+  return r ? runSpec(r.spec, q) : null;
+}
+// 고르기 창
+function openTeach(q){
+  if(!DB){ alert("먼저 회사 계정으로 연결해 주세요."); return; }
+  const old=document.getElementById("teachBox"); if(old) old.remove();
+  const sp=Object.assign(guessSpec(q||""), (LS.get(RULES_KEY,[]).find(x=>x.key===tmplKey(q||""))||{}).spec||{});
+  const ov=document.createElement("div"); ov.id="teachBox"; ov.className="teach-ov";
+  const opt=(o,cur)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===cur?" selected":""}>${v}</option>`).join("");
+  ov.innerHTML=`<div class="teach">
+    <div class="teach-h"><b>✏️ 이렇게 찾아줘</b><button type="button" class="chip" id="tClose">닫기</button></div>
+    <label class="full">질문<input id="tQ" value="${esc(q||"")}"></label>
+    <div class="teach-g">
+      <label>자료<select id="tSrc">${opt(SRC_LABEL, sp.src)}</select></label>
+      <label>기간<select id="tPm">${opt({q:"질문에서 읽기 (10월, 지난달 …)", fixed:"직접 정하기", none:"전체 기간"}, sp.pmode)}</select></label>
+      <label>시작<input type="date" id="tFrom" value="${esc(sp.from||"")}"></label>
+      <label>끝<input type="date" id="tTo" value="${esc(sp.to||"")}"></label>
+      <label>거래처 (일부만 써도 돼요)<input id="tWho" value="${esc(sp.who||"")}"></label>
+      <label>품목 (코드나 이름 일부)<input id="tItem" value="${esc(sp.item||"")}"></label>
+      <label>회사<select id="tCo">${opt({"":"두 회사 모두","태성정밀":"태성정밀","플로우텍":"플로우텍"}, sp.co)}</select></label>
+      <label>묶어서 보기<select id="tGrp">${opt(GRP_LABEL, sp.grp)}</select></label>
+      <label>보여줄 값<select id="tVal">${opt({both:"수량 + 금액", q:"수량만", a:"금액만"}, sp.val)}</select></label>
+      <label class="ck"><input type="checkbox" id="tGrpCo"${sp.inclGroup?" checked":""}> 그룹사 내부거래도 포함</label>
+    </div>
+    <div class="teach-prev msg bot" id="tPrev"></div>
+    <div class="teach-a">
+      <button type="button" class="chip" id="tSay">💬 이 답을 대화에 보내기</button>
+      <button type="button" class="chip pri" id="tSave">💾 이 질문으로 저장 (다음부터 바로 답)</button>
+    </div>
+    <div class="teach-sub"><b>단어 뜻 가르치기</b> <span class="sm">질문에 이 말이 나오면 이렇게 바꿔 읽어요</span>
+      <div class="teach-row"><input id="tAf" placeholder="예: 마감"> → <input id="tAt" placeholder="예: 판매 금액"><button type="button" class="chip" id="tAadd">추가</button></div>
+      <div id="tAlist"></div></div>
+    <div class="teach-sub"><b>저장한 질문</b><div id="tRlist"></div></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const g=id=>document.getElementById(id);
+  const cur=()=>({src:g("tSrc").value, pmode:g("tPm").value, from:g("tFrom").value, to:g("tTo").value, who:g("tWho").value.trim(),
+    item:g("tItem").value.trim(), co:g("tCo").value, grp:g("tGrp").value, val:g("tVal").value, inclGroup:g("tGrpCo").checked});
+  const prev=()=>{ try{ g("tPrev").innerHTML=runSpec(cur(), g("tQ").value); }catch(e){ g("tPrev").textContent="계산하지 못했어요: "+e.message; } };
+  const lists=()=>{
+    g("tAlist").innerHTML=LS.get(ALIAS_KEY,[]).map((a,i)=>`<span class="tag-a">${esc(a.from)} → ${esc(a.to)} <button type="button" data-adel="${i}">✕</button></span>`).join("")||'<span class="sm">없음</span>';
+    g("tRlist").innerHTML=LS.get(RULES_KEY,[]).map((r,i)=>`<div class="tag-r">“${esc(r.q)}” — ${esc(SRC_LABEL[r.spec.src])} · ${esc(GRP_LABEL[r.spec.grp])} <button type="button" data-rdel="${i}">삭제</button></div>`).join("")||'<span class="sm">없음</span>';
+  };
+  ov.querySelectorAll("input,select").forEach(el=>el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input", prev));
+  g("tClose").onclick=()=>ov.remove();
+  ov.addEventListener("mousedown", e=>{ if(e.target===ov) ov.remove(); });
+  g("tSay").onclick=()=>{ say(runSpec(cur(), g("tQ").value), "bot"); ov.remove(); };
+  g("tSave").onclick=()=>{
+    const qq=g("tQ").value.trim(); if(!qq){ alert("저장할 질문 문장을 적어 주세요."); return; }
+    const rules=LS.get(RULES_KEY,[]).filter(r=>r.key!==tmplKey(qq));
+    rules.unshift({key:tmplKey(qq), q:qq, spec:cur(), at:new Date().toISOString()});
+    LS.set(RULES_KEY, rules.slice(0,200));
+    LS.set(FAIL_KEY, LS.get(FAIL_KEY,[]).filter(x=>tmplKey(x.q)!==tmplKey(qq)));   // 해결된 질문은 '안 된 질문'에서 뺀다
+    renderTeachChip(); lists(); say(runSpec(cur(), qq), "bot"); ov.remove();
+  };
+  g("tAadd").onclick=()=>{ const f=g("tAf").value.trim(), t=g("tAt").value.trim(); if(!f) return;
+    const al=LS.get(ALIAS_KEY,[]).filter(a=>a.from!==f); al.push({from:f, to:t}); LS.set(ALIAS_KEY, al); g("tAf").value=""; g("tAt").value=""; lists(); };
+  ov.addEventListener("click", e=>{
+    const a=e.target.closest("[data-adel]"); if(a){ const al=LS.get(ALIAS_KEY,[]); al.splice(+a.dataset.adel,1); LS.set(ALIAS_KEY, al); lists(); }
+    const r=e.target.closest("[data-rdel]"); if(r){ const rl=LS.get(RULES_KEY,[]); rl.splice(+r.dataset.rdel,1); LS.set(RULES_KEY, rl); lists(); }
+  });
+  lists(); prev();
+}
+// 안 된 질문 목록
+function openFails(){
+  const list=LS.get(FAIL_KEY,[]);
+  const text=list.map(x=>"- "+x.q+(x.n>1?` (${x.n}번)`:"")+(x.why==="wrong"?" [답이 원하는 게 아님]":"")).join("\n");
+  say(`<h4>📝 안 된 질문 ${list.length}개</h4>`
+    + (list.length ? `<div class="sm">질문을 누르면 ✏️ 고르기 창이 열려요. 한꺼번에 고치고 싶으면 <b>복사</b>해서 Claude에게 보내 주세요.</div>`
+      + `<div class="pick">${list.slice(0,50).map(x=>`<button class="chip" data-teach="${esc(x.q)}">${esc(x.q)}${x.n>1?` ×${x.n}`:""}</button>`).join("")}</div>`
+      + `<div class="pick"><button class="chip" id="failCopy">📋 모두 복사</button><button class="chip" id="failClear">🗑 목록 비우기</button></div>` : "아직 없어요."), "bot");
+  const c=document.getElementById("failCopy"); if(c) c.onclick=async()=>{ try{ await navigator.clipboard.writeText("물어보기에서 답이 안 나온 질문들:\n"+text); c.textContent="✅ 복사했어요"; }catch(e){ prompt("아래 내용을 복사하세요", text); } };
+  const d=document.getElementById("failClear"); if(d) d.onclick=()=>{ if(confirm("안 된 질문 목록을 비울까요?")){ LS.set(FAIL_KEY,[]); renderTeachChip(); d.textContent="비웠어요"; } };
+}
+function renderTeachChip(){
+  const n=LS.get(FAIL_KEY,[]).length, el=document.getElementById("failChip");
+  if(el) el.textContent="📝 안 된 질문"+(n?` (${n})`:"");
+}
+document.addEventListener("click", e=>{
+  const t=e.target.closest("[data-teach]"); if(t){ e.preventDefault(); e.stopPropagation(); if(t.dataset.wrong) logFail(t.dataset.teach, "wrong"); openTeach(t.dataset.teach); return; }
+  const f=e.target.closest("#failChip"); if(f){ e.preventDefault(); openFails(); }
+}, true);
 
 /* ===================== 화면 ===================== */
 function setStatus(t){ $("#status").innerHTML=t; }
@@ -832,10 +1016,16 @@ function ask(q){
   if(!q.trim()) return;
   say(q, "me");
   let html; try{ html=answer(q); }catch(e){ console.error(e); html="답을 만들다 문제가 생겼어요: "+esc(e.message); }
+  if(!DB){ say(html, "bot"); return; }
+  const miss=/무슨 말인지 잘 모르겠어요|찾지 못했어요|문제가 생겼어요/.test(html);
+  if(miss) logFail(q, "none");
+  if(!/^(도움|도움말|help|\?|사용법)/i.test(q.trim()))
+    html+=`<div class="teach-foot"><button type="button" class="chip" data-teach="${esc(q)}"${miss?"":' data-wrong="1"'}>✏️ ${miss?"이렇게 찾아줘 (직접 고르기)":"원하는 답이 아니에요"}</button></div>`;
   say(html, "bot");
 }
 const CHIPS=[["사용법","도움말"],["지난달 판매 TOP10","지난달 판매 상위 10"],["플로우텍 지난달 TOP10","지난달 플로우텍 판매 상위 10"],["이번 주 입고","이번 주 입고 예정"],["확정 주문 전체","주문 전체"]];
-function renderChips(){ $("#chips").innerHTML=CHIPS.map(c=>`<button class="chip" data-q="${esc(c[1])}">${esc(c[0])}</button>`).join(""); }
+function renderChips(){ $("#chips").innerHTML=CHIPS.map(c=>`<button class="chip" data-q="${esc(c[1])}">${esc(c[0])}</button>`).join("")
+  + `<button class="chip" data-teach="">✏️ 직접 찾기</button><button class="chip" id="failChip">📝 안 된 질문</button>`; renderTeachChip(); }
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-q]"); if(b){ e.preventDefault(); ask(b.dataset.q); } });
 $("#askForm").addEventListener("submit", e=>{ e.preventDefault(); const v=$("#q").value; $("#q").value=""; ask(v); });
 
