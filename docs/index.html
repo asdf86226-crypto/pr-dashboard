@@ -733,6 +733,13 @@
       <button class="x" id="modalClose">×</button>
     </div>
     <div class="mb">
+      <div id="spMigrateBox" style="border:1px solid var(--line,#ccd); border-radius:10px; padding:12px 14px; margin-bottom:14px; background:rgba(13,148,136,.06)">
+        <b>🏢 회사 쉐어포인트로 옮기기 (담당자용)</b>
+        <p class="hint" style="margin:6px 0 8px">구글 시트의 구매요청을 쉐어포인트 <b>TDC › MMS › 구매요청</b>으로 복사합니다. 이미 옮긴 건은 건너뛰므로 여러 번 눌러도 됩니다.
+          처음에는 회사 계정 로그인과 <b>쓰기 권한 동의 창</b>이 뜰 수 있습니다.</p>
+        <button class="btn" id="spMigrateBtn" type="button">☁ 쉐어포인트로 옮기기</button>
+        <span class="hint" id="spMigrateOut" style="margin-left:8px"></span>
+      </div>
       <div class="stage"><span class="n">1</span>구글 시트 만들고 스크립트 열기</div>
       <ol class="steps">
         <li><a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> 에서 빈 스프레드시트 생성</li>
@@ -1450,6 +1457,7 @@ function uploadDoc_(b){
      이 페이지 주소만 열어도 자동으로 연결됩니다.
      주소가 바뀌면(재배포로 URL이 새로 생기면) 이 줄만 고치면 됩니다.
      ──────────────────────────────────────────────────────────────── */
+  const SP_STORE_ON = false;   // 구매요청 저장소: true = 회사 쉐어포인트, false = 구글 시트
   const BUILTIN_EXEC = "https://script.google.com/macros/s/AKfycby9Gf_Vx_ZXtV1VllYnwKzDrgPwcgWuEGWzWr1PTGbwEQi2SiEB-E-6abvF4gU0e7qJgA/exec";
 
   const KEY="purchase_requests_v1";
@@ -1553,9 +1561,75 @@ function uploadDoc_(b){
     async remove(id){ await post_("remove",{id}); },
     async clear(){ await post_("clear",{}); }
   };
+  /* ---------- 회사 쉐어포인트 저장소 (TDC › MMS › 구매요청 › 구매요청.json) ----------
+   * 파일 하나에 모든 요청을 담고, 고칠 때마다 최신 파일을 받아 바꾼 뒤 eTag(If-Match)로 올린다.
+   * 그 사이 다른 사람이 저장했으면 412 → 다시 받아서 다시 적용하므로 서로 덮어쓰지 않는다.
+   * 발주 진행 단계는 발주현황 대시보드가 올리는 발주현황.json 의 poStatus 에서 읽는다.
+   * SP_STORE_ON 이 true 가 되면 모든 사람이 이 저장소를 쓴다(그 전에는 구글 시트 그대로). */
+  const SP_REQ_PATH = "구매요청/구매요청.json";
+  const SP_PO_PATHS = ["오정민매니저/발주현황/발주현황.json", "발주현황/발주현황.json"];
+  const sleep_ = ms => new Promise(r=>setTimeout(r, ms));
+  let spNeedLogin = false;
+  const SpStore = {
+    mode:"sp",
+    async _read(interactive){
+      try{
+        const r = await MmsSp.download(SP_REQ_PATH, interactive);
+        const d = JSON.parse(new TextDecoder("utf-8").decode(r.bytes));
+        if(!d || !Array.isArray(d.rows)) throw new Error("구매요청 파일 형식이 올바르지 않습니다");
+        return { eTag:r.meta.eTag, d };
+      }catch(e){ if(e && e.status===404) return { eTag:null, d:{ v:1, rows:[] } }; throw e; }
+    },
+    async _mutate(fn){
+      for(let i=0;i<6;i++){
+        const { eTag, d } = await this._read(false);
+        const res = fn(d.rows);
+        d.at = new Date().toISOString();
+        try{ await MmsSp.upload(SP_REQ_PATH, JSON.stringify(d), eTag, true); return res; }
+        catch(e){ if(e && (e.status===412 || e.status===409)){ await sleep_(300+Math.random()*900); continue; } throw e; }
+      }
+      throw new Error("다른 사람이 동시에 저장하고 있어요. 잠시 뒤 다시 해 주세요");
+    },
+    async _poStatus(){
+      for(const path of SP_PO_PATHS){
+        try{ const r=await MmsSp.download(path, false); const j=JSON.parse(new TextDecoder("utf-8").decode(r.bytes));
+             const m={}; ((j && j.poStatus && j.poStatus.items) || []).forEach(x=>{ if(x && x.id) m[String(x.id)]=x; }); return m; }
+        catch(e){ if(e && e.status===404) continue; return {}; }
+      }
+      return {};
+    },
+    async list(){
+      if(!window.MmsSp) throw new Error("mms-sharepoint.js 를 불러오지 못했습니다");
+      if(!(await MmsSp.signedIn())){ spNeedLogin = true; const e=new Error("회사 계정 연결이 필요합니다 — 위쪽 배지를 눌러 연결하세요"); e.needLogin=true; throw e; }
+      spNeedLogin = false;
+      const [{ d }, po] = await Promise.all([ this._read(false), this._poStatus() ]);
+      return d.rows.map(r=>({
+        id:String(r.id||""), team:(r.team&&String(r.team))||"미지정",
+        code:r.code!=null?String(r.code):"", itemName:r.itemName!=null?String(r.itemName):"",
+        qty:(r.qty!=null&&r.qty!=="")?String(r.qty):"0", dueDate:normDate_(r.dueDate),
+        requester:r.requester!=null?String(r.requester):"", note:r.note!=null?String(r.note):"",
+        createdAt:normDate_(r.createdAt)||todayISO(), po: po[String(r.id||"")] || null
+      })).filter(x=>x.id&&(x.code||x.itemName));
+    },
+    async add(items){ const by = await MmsSp.userName();
+      await this._mutate(rows=>{ items.forEach(it=>rows.push(Object.assign({ id:uid(), createdAt:todayISO() }, cleanItem_(it), by?{ by }:{}))); }); },
+    async update(id,patch){ await this._mutate(rows=>{ const r=rows.find(x=>String(x.id)===String(id)); if(!r) return;
+      Object.keys(patch||{}).forEach(k=>{ if(k!=="id" && k!=="createdAt" && k!=="po" && k.charAt(0)!=="_") r[k]=patch[k]!=null?String(patch[k]):""; }); }); },
+    async remove(id){ await this._mutate(rows=>{ const i=rows.findIndex(x=>String(x.id)===String(id)); if(i>=0) rows.splice(i,1); }); },
+    async clear(){ await this._mutate(rows=>{ rows.length=0; }); },
+    // 백업·구글 시트에서 되살리기 — id 가 이미 있으면 건너뛴다. 돌려주는 값: 추가된 건수
+    async restore(list){ return await this._mutate(rows=>{ const have={}; rows.forEach(r=>have[String(r.id)]=1); let n=0;
+      (list||[]).forEach(r=>{ const id=String(r && r.id || "").trim(); if(!id || have[id]) return;
+        if(!String(r.code||"").trim() && !String(r.itemName||"").trim()) return;
+        have[id]=1; n++; rows.push({ id, createdAt:normDate_(r.createdAt)||todayISO(), team:r.team!=null?String(r.team):"",
+          code:r.code!=null?String(r.code):"", itemName:r.itemName!=null?String(r.itemName):"", qty:r.qty!=null?String(r.qty):"0",
+          dueDate:normDate_(r.dueDate), requester:r.requester!=null?String(r.requester):"", note:r.note!=null?String(r.note):"" }); });
+      return n; }); }
+  };
   // 설정이 바뀌면 저장소를 교체하고, 배지·버튼·배너를 곧바로 그 모드에 맞춘다.
   // (첫 조회가 끝나기 전에도 '로컬 저장'으로 잘못 보이지 않게)
-  function applyCfg(){ store = isConnected() ? SheetStore : LocalStore; setConn(store.mode); }
+  window.__prSpStore = SpStore;   // 점검용(콘솔)
+  function applyCfg(){ store = SP_STORE_ON ? SpStore : (isConnected() ? SheetStore : LocalStore); setConn(store.mode); }
 
   async function testExec(url){
     if(!url) throw new Error("웹 앱 URL을 입력하세요");
@@ -2645,6 +2719,8 @@ function uploadDoc_(b){
     const b=$("#connBtn"), l=$("#connLabel");
     b.classList.remove("local","cloud","err"); b.title = msg || "공유 연결 설정";
     if(state==="sheet"){ b.classList.add("cloud"); l.textContent="구글 시트 연결"; }
+    else if(state==="sp"){ b.classList.add("cloud"); l.textContent="쉐어포인트 연결"; }
+    else if(state==="sp-login"){ b.classList.add("err"); l.textContent="☁ 회사 계정 연결"; }
     else if(state==="err"){ b.classList.add("err"); l.textContent="연결 오류"; }
     else { b.classList.add("local"); l.textContent="로컬 저장"; }
     updateModeUI();
@@ -2652,7 +2728,7 @@ function uploadDoc_(b){
   function updateModeUI(){
     // 새로고침 버튼과 안내 배너는 '조회 성공 여부'가 아니라 '연결 설정'을 따른다.
     // (조회가 실패했을 때야말로 다시 시도할 버튼이 필요하므로 숨기면 안 됨)
-    const on = isConnected();
+    const on = isConnected() || SP_STORE_ON;
     $("#refreshBtn").style.display = on ? "" : "none";
     $("#localBanner").style.display = on ? "none" : "";
   }
@@ -2661,8 +2737,9 @@ function uploadDoc_(b){
   // 구글 스크립트는 처음 깨어날 때 10~20초씩 걸리기도 한다. 마지막으로 받은 목록을 이 브라우저에 두었다가
   // 열자마자 먼저 보여 주고, 새 목록이 오면 바꿔 끼운다.
   const LISTCACHE="pr_list_cache";
-  function listCacheLoad(){ try{ const c=JSON.parse(localStorage.getItem(LISTCACHE)||"null"); return c && cfg && c.exec===cfg.exec ? c.rows : null; }catch(e){ return null; } }
-  function listCacheSave(rows){ try{ localStorage.setItem(LISTCACHE, JSON.stringify({exec:cfg.exec, at:Date.now(), rows})); }catch(e){} }
+  function cacheTag_(){ return SP_STORE_ON ? "sp" : (cfg && cfg.exec); }
+  function listCacheLoad(){ try{ const c=JSON.parse(localStorage.getItem(LISTCACHE)||"null"); return c && cacheTag_() && c.exec===cacheTag_() ? c.rows : null; }catch(e){ return null; } }
+  function listCacheSave(rows){ try{ localStorage.setItem(LISTCACHE, JSON.stringify({exec:cacheTag_(), at:Date.now(), rows})); }catch(e){} }
   async function refresh(opts){
     const quiet = opts && opts.quiet;
     if(syncing) return;              // 앞 요청이 아직이면 겹쳐 보내지 않음(밀림 방지)
@@ -2670,13 +2747,14 @@ function uploadDoc_(b){
     if(store.mode==="sheet"){ const l=$("#connLabel"); if(l) l.textContent="불러오는 중…"; }
     try{
       data = await store.list();
-      if(store.mode==="sheet") listCacheSave(data);
+      if(store.mode==="sheet" || store.mode==="sp") listCacheSave(data);
       failStreak=0; lastSyncAt=new Date(); setConn(store.mode);
     }catch(e){
       failStreak++;
       // 한두 번 늦는 건 흔한 일이라, 연속 실패일 때만 오류로 표시하고
       // 그전까지는 마지막으로 불러온 내용을 그대로 보여준다.
-      if(failStreak>=3 || !quiet){
+      if(e && e.needLogin){ setConn("sp-login", e.message); }
+      else if(failStreak>=3 || !quiet){
         setConn("err", e.message);
         if(store.mode==="sheet" && !quiet) toast("동기화 실패: "+e.message);
       }
@@ -3831,7 +3909,7 @@ function uploadDoc_(b){
     if(!rows){ toast("구매요청 백업 파일이 아닙니다"); return; }
     const valid=rows.filter(r=>r && String(r.id||"").trim() && (String(r.code||"").trim()||String(r.itemName||"").trim()));
     if(!valid.length){ toast("되살릴 내용이 없습니다"); return; }
-    if(store.mode!=="sheet"){ toast("구글 시트에 연결된 상태에서만 복원할 수 있습니다"); return; }
+    if(store.mode==="local"){ toast("공유 저장소에 연결된 상태에서만 복원할 수 있습니다"); return; }
     if(failStreak>0){ toast("시트 연결이 불안정합니다 — 새로고침 후 다시 시도하세요"); return; }
     const have={}; data.forEach(d=>{ if(d.id) have[String(d.id)]=1; });
     const add=valid.filter(r=>!have[String(r.id).trim()]).map(backupRow_);
@@ -3841,6 +3919,11 @@ function uploadDoc_(b){
       + (dup?`\n이미 있는 ${dup}건은 건너뜁니다.`:"")
       + `\n\n계속할까요?`)) return;
     const before=data.length;
+    if(store.mode==="sp"){
+      try{ const n=await store.restore(add); await refresh(); toast(`복원 완료 — ${n}건 추가됨`); }
+      catch(err){ toast("복원 실패: "+((window.MmsSp&&MmsSp.errorText(err))||err.message)); }
+      return;
+    }
     try{
       for(let i=0;i<add.length;i+=200)        // 한 번에 많이 보내면 거부당한다
         await post_("restore",{rows:add.slice(i,i+200)});
@@ -3978,7 +4061,30 @@ function uploadDoc_(b){
     form.itemName.addEventListener("input", ()=>{ renderErpInline(); });
   })();
 
-  $("#connBtn").onclick=openModal;
+  $("#connBtn").onclick=async ()=>{
+    if(store && store.mode==="sp" && spNeedLogin){
+      try{ await MmsSp.token(true); spNeedLogin=false; await refresh(); }
+      catch(e){ const m=(window.MmsSp&&MmsSp.errorText(e))||""; if(m) toast(m); }
+      return;
+    }
+    openModal();
+  };
+  // 구글 시트 → 쉐어포인트 옮기기 (담당자용, 여러 번 눌러도 중복 없음)
+  $("#spMigrateBtn").onclick=async ()=>{
+    const out=$("#spMigrateOut"); out.textContent="구글 시트에서 읽는 중…";
+    try{
+      if(!window.MmsSp) throw new Error("mms-sharepoint.js 를 불러오지 못했습니다");
+      await MmsSp.token(true); await MmsSp.tokenWrite(true);    // 버튼을 누른 순간에 로그인·동의 창부터(팝업 차단 방지)
+      const exec=(!SP_STORE_ON && cfg && cfg.exec) || (typeof BUILTIN_EXEC==="string" ? BUILTIN_EXEC.trim() : "");
+      if(!exec) throw new Error("구글 시트 주소가 없습니다");
+      const res=await jsonpGet(exec);
+      if(!res || !Array.isArray(res.rows)) throw new Error("구글 시트 목록을 받지 못했습니다");
+      out.textContent="쉐어포인트에 올리는 중…";
+      const n=await SpStore.restore(res.rows);
+      const total=(await SpStore._read(false)).d.rows.length;
+      out.textContent=`✅ ${n}건 옮김 · 쉐어포인트에 모두 ${total}건 (구글 시트 ${res.rows.length}건)`;
+    }catch(e){ out.textContent="❌ "+(((window.MmsSp&&MmsSp.errorText(e))||e.message)||"실패"); }
+  };
   $("#bannerSetup").onclick=openModal;
   $("#modalClose").onclick=closeModal;
   $("#modalBg").addEventListener("click",e=>{ if(e.target===$("#modalBg")) closeModal(); });
@@ -4088,7 +4194,7 @@ function uploadDoc_(b){
     cfg = savedCfg;
   }
   applyCfg();
-  if(store.mode==="sheet"){ const c=listCacheLoad(); if(c){ data=c; renderAll(); } }
+  if(store.mode==="sheet" || store.mode==="sp"){ const c=listCacheLoad(); if(c){ data=c; renderAll(); } }
   refresh({quiet:true});
   // 발주현황 대시보드를 쓰는 브라우저(같은 사이트에 발주 자료가 있음)에서만 이동 버튼을 보인다
 
