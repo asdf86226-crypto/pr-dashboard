@@ -767,8 +767,6 @@ function jsonp_(cb,o){ const s=JSON.stringify(o);
             : ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON); }
 function html_(m){ return HtmlService.createHtmlOutput('&lt;meta charset="utf-8"&gt;&lt;p style="font:16px sans-serif;padding:24px;line-height:1.6"&gt;'+m+'&lt;/p&gt;'); }
 function doGet(e){ const p=e.parameter||{};
-  if(p.code) return kakaoCb_(p.code);
-  if(p.kakao_setup) return kakaoStart_(p.key);
   return jsonp_(p.callback,{ok:true,rows:withPo_(read_())}); }
 function doPost(e){ const b=JSON.parse(e.postData.contents||'{}');
   // 발주 상태 요청은 구매요청 시트를 건드릴 필요가 없으므로 먼저 처리하고 끝낸다
@@ -782,8 +780,7 @@ function doPost(e){ const b=JSON.parse(e.postData.contents||'{}');
       const row=COLS.map(k=&gt; k==='id'?id : k==='createdAt'?cd : (it[k]!=null?String(it[k]):''));
       const r=s.getLastRow()+1, rng=s.getRange(r,1,1,COLS.length);
       rng.setNumberFormats([COLS.map(()=&gt;'@')]);   // 숫자·날짜로 바뀌지 않게
-      rng.setValues([row]); });
-    try{ notify_(b.items||[]); }catch(err){} }
+      rng.setValues([row]); }); }
   else if(b.action==='remove'){ for(let i=1;i&lt;v.length;i++){ if(v[i][idc]===b.id){ s.deleteRow(i+1); break; } } }
   // 한 건 고치기. id 와 접수일(createdAt)은 바꾸지 않는다.
   else if(b.action==='update'){ fixFormat_(s);
@@ -817,31 +814,6 @@ function doPost(e){ const b=JSON.parse(e.postData.contents||'{}');
     return json_({ok:true, added:add.length}); }
 
   return json_({ok:true}); }
-// ===== 카카오톡 '나에게 보내기' 접수 알림 =====
-function kakaoStart_(key){ if(key) P.setProperty('KAKAO_KEY',key);
-  const u='https://kauth.kakao.com/oauth/authorize?response_type=code&amp;scope=talk_message'
-    +'&amp;client_id='+encodeURIComponent(P.getProperty('KAKAO_KEY')||'')
-    +'&amp;redirect_uri='+encodeURIComponent(ScriptApp.getService().getUrl());
-  return HtmlService.createHtmlOutput('&lt;meta charset="utf-8"&gt;&lt;div style="font:16px sans-serif;padding:24px;line-height:1.7"&gt;카카오톡 알림을 연결합니다.&lt;br&gt;&lt;a href="'+u+'" target="_top" style="display:inline-block;margin-top:14px;background:#FEE500;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700;color:#000"&gt;카카오 로그인하고 동의하기&lt;/a&gt;&lt;/div&gt;'); }
-function kakaoCb_(code){ const key=P.getProperty('KAKAO_KEY');
-  const r=UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token',{method:'post',muteHttpExceptions:true,
-    payload:{grant_type:'authorization_code',client_id:key,redirect_uri:ScriptApp.getService().getUrl(),code:code}});
-  const t=JSON.parse(r.getContentText());
-  if(t.refresh_token){ P.setProperty('KAKAO_RT',t.refresh_token);
-    return html_('✅ 카카오톡 알림이 연결되었습니다. 이제 접수되면 카톡이 옵니다. 이 창은 닫으셔도 됩니다.'); }
-  return html_('연결 실패: '+r.getContentText()); }
-function notify_(items){ const key=P.getProperty('KAKAO_KEY'), rt=P.getProperty('KAKAO_RT');
-  if(!key||!rt||!items.length) return;
-  const r=UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token',{method:'post',muteHttpExceptions:true,
-    payload:{grant_type:'refresh_token',client_id:key,refresh_token:rt}});
-  const t=JSON.parse(r.getContentText()); if(t.refresh_token) P.setProperty('KAKAO_RT',t.refresh_token);
-  if(!t.access_token) return;
-  let text='🛒 구매요청 '+items.length+'건 접수\n'+items.map(it=&gt;
-    '· ['+(it.team||'')+'] '+(it.itemName||it.code||'')+' '+(it.qty||'')+'개 / 입고 '+(it.dueDate||'-')).join('\n');
-  if(text.length&gt;190) text=text.substring(0,188)+'…';
-  const tmpl={object_type:'text',text:text,link:{web_url:'https://kakao.com'}};
-  UrlFetchApp.fetch('https://kapi.kakao.com/v2/api/talk/memo/default/send',{method:'post',muteHttpExceptions:true,
-    headers:{Authorization:'Bearer '+t.access_token},payload:{template_object:JSON.stringify(tmpl)}}); }
 // 재고·판매·품목정보·BOM 은 대시보드가 쉐어포인트(MMS)에서 직접 받는다. 여기는 구매요청 저장 · 알림 · 발주 상태만.
 const ERPCHUNK=40000;   // 시트 한 칸에 넣을 글자 수
 
@@ -917,29 +889,6 @@ function uploadDoc_(b){
       </p>
       <div class="row-btns" id="disconnectRow" style="display:none">
         <button class="btn ghost" id="disconnectBtn" type="button" style="color:var(--s-late)">연결 해제(로컬 모드로 전환)</button>
-      </div>
-
-      <!-- 카카오톡 접수 알림 (연결 후 표시) -->
-      <div id="kakaoSetup" style="display:none; margin-top:20px; border-top:1px solid var(--border); padding-top:16px">
-        <div class="stage"><span class="n">🔔</span>카카오톡 접수 알림 (선택)</div>
-        <p class="paste-help">접수가 등록되면 <b>대표자 본인 카카오톡</b>으로 알림이 옵니다. 아래 설정도 대표자만 1회.</p>
-        <ol class="steps">
-          <li><a href="https://developers.kakao.com/console/app" target="_blank" rel="noopener">developers.kakao.com</a> → <b>애플리케이션 추가하기</b>로 앱 생성</li>
-          <li>왼쪽 <b>앱 키</b>에서 <b>REST API 키</b> 복사</li>
-          <li>왼쪽 <b>카카오 로그인</b> → <b>활성화 설정</b> ON, <b>Redirect URI</b>에 아래 주소 등록:
-            <div class="sql" id="redirectBox" style="margin-top:8px"><button id="copyRedirect">복사</button><span id="redirectUrl">먼저 위에서 시트를 연결하세요</span></div>
-          </li>
-          <li><b>카카오 로그인 → 동의항목</b>에서 <b>카카오톡 메시지 전송</b>을 '이용 중 동의'로 설정</li>
-          <li>아래에 REST API 키를 넣고 <b>카카오톡 연결</b> → 열린 창에서 로그인·동의하면 완료</li>
-        </ol>
-        <div class="field">
-          <label>REST API 키</label>
-          <input id="kakaoKey" placeholder="예: 3a1b2c4d..." autocomplete="off" spellcheck="false">
-        </div>
-        <div class="row-btns">
-          <button class="btn" id="kakaoConnectBtn" type="button" style="background:#FEE500;color:#000">🔔 카카오톡 연결</button>
-        </div>
-        <p class="paste-help" style="margin-top:10px">※ 코드를 새로 붙여넣었으면 <b>배포 → 배포 관리 → 편집 → 새 버전</b>으로 다시 배포하고, 실행 권한 재승인(외부 서비스 연결) 후 이용하세요.</p>
       </div>
     </div>
   </div>
@@ -2800,7 +2749,7 @@ function uploadDoc_(b){
       +fx.fixed.slice(0,2).join(", ")+(fx.fixed.length>2?" 외 "+(fx.fixed.length-2)+"건":"")), 2400);
 
     if(store.mode==="sheet"){
-      // 구글 스크립트는 실행을 하나씩 처리한다. 등록 직후에는 카카오 알림 발송까지
+      // 구글 스크립트는 실행을 하나씩 처리한다. 등록 직후에는 알림 발송 등
       // 처리하느라 바빠서, 곧바로 목록을 조회하면 실패하기 쉽다.
       // 그래서 방금 넣은 내용을 화면에 먼저 보여주고, 잠시 뒤 조용히 서버와 맞춘다.
       const stamp=todayISO(), t=Date.now();
@@ -3965,11 +3914,6 @@ function uploadDoc_(b){
   };
 
   /* ---------- 이벤트: 공유 연결 모달 ---------- */
-  function showKakao(){
-    const on=isConnected();
-    $("#kakaoSetup").style.display = on?"block":"none";
-    if(on) $("#redirectUrl").textContent = cfg.exec;
-  }
   function openModal(){
     $("#cfgExec").value = cfg?.exec || "";
     $("#execHint").textContent=""; $("#execHint").className="hint";
@@ -3982,7 +3926,6 @@ function uploadDoc_(b){
     $("#diagRow").style.display = isConnected()?"flex":"none";
     $("#diagHint").style.display = isConnected()?"":"none";
     if(isConnected()) $("#diagBtn").href = cfg.exec;
-    showKakao();
     $("#modalBg").classList.add("show");
   }
   function closeModal(){ $("#modalBg").classList.remove("show"); }
@@ -4127,22 +4070,9 @@ function uploadDoc_(b){
     const o=$("#testOut"); o.className="test-out"; o.textContent="연결 중…";
     try{ await testExec(exec); }catch(e){ o.className="test-out bad"; o.textContent="✕ "+e.message; return; }
     saveCfg({exec, manual:true}); applyCfg(); toast("구글 시트에 연결되었습니다");
-    $("#disconnectRow").style.display="flex"; $("#shareRow").style.display="flex"; showKakao();
+    $("#disconnectRow").style.display="flex"; $("#shareRow").style.display="flex";
     await refresh();
     const oo=$("#testOut"); oo.className="test-out ok"; oo.textContent="✓ 연결 완료! 이제 팀원에게 공유 링크를 보내세요.";
-  };
-  $("#copyRedirect").onclick=()=>{
-    if(!cfg||!cfg.exec){ toast("먼저 시트를 연결하세요"); return; }
-    (navigator.clipboard?navigator.clipboard.writeText(cfg.exec):Promise.reject())
-      .then(()=>toast("Redirect URI가 복사되었습니다")).catch(()=>toast("복사 실패 — 직접 선택해 복사하세요"));
-  };
-  $("#kakaoConnectBtn").onclick=()=>{
-    if(!cfg||!cfg.exec){ toast("먼저 시트를 연결하세요"); return; }
-    const key=$("#kakaoKey").value.trim();
-    if(!key){ toast("REST API 키를 입력하세요"); return; }
-    const u=cfg.exec+(cfg.exec.indexOf("?")>=0?"&":"?")+"kakao_setup=1&key="+encodeURIComponent(key);
-    window.open(u,"_blank");
-    toast("열린 창에서 카카오 로그인·동의하면 연결됩니다");
   };
   $("#shareBtn").onclick=()=>{
     if(!cfg||!cfg.exec) return;
