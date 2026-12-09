@@ -735,7 +735,7 @@
     <div class="mb">
       <div id="spMigrateBox" style="border:1px solid var(--line,#ccd); border-radius:10px; padding:12px 14px; margin-bottom:14px; background:rgba(13,148,136,.06)">
         <b>🏢 회사 쉐어포인트로 옮기기 (담당자용)</b>
-        <p class="hint" style="margin:6px 0 8px">구글 시트의 구매요청을 쉐어포인트 <b>TDC › MMS › 구매요청</b>으로 복사합니다. 이미 옮긴 건은 건너뛰므로 여러 번 눌러도 됩니다.
+        <p class="hint" style="margin:6px 0 8px">구글 시트의 구매요청을 쉐어포인트 <b>TDC › MMS › 오정민매니저 › 구매요청</b>으로 복사합니다. 이미 옮긴 건은 건너뛰므로 여러 번 눌러도 됩니다.
           처음에는 회사 계정 로그인과 <b>쓰기 권한 동의 창</b>이 뜰 수 있습니다.</p>
         <button class="btn" id="spMigrateBtn" type="button">☁ 쉐어포인트로 옮기기</button>
         <span class="hint" id="spMigrateOut" style="margin-left:8px"></span>
@@ -1561,12 +1561,12 @@ function uploadDoc_(b){
     async remove(id){ await post_("remove",{id}); },
     async clear(){ await post_("clear",{}); }
   };
-  /* ---------- 회사 쉐어포인트 저장소 (TDC › MMS › 구매요청 › 구매요청.json) ----------
+  /* ---------- 회사 쉐어포인트 저장소 (TDC › MMS › 오정민매니저 › 구매요청 › 구매요청.json) ----------
    * 파일 하나에 모든 요청을 담고, 고칠 때마다 최신 파일을 받아 바꾼 뒤 eTag(If-Match)로 올린다.
    * 그 사이 다른 사람이 저장했으면 412 → 다시 받아서 다시 적용하므로 서로 덮어쓰지 않는다.
    * 발주 진행 단계는 발주현황 대시보드가 올리는 발주현황.json 의 poStatus 에서 읽는다.
    * SP_STORE_ON 이 true 가 되면 모든 사람이 이 저장소를 쓴다(그 전에는 구글 시트 그대로). */
-  const SP_REQ_PATH = "구매요청/구매요청.json";
+  const SP_REQ_PATH = "오정민매니저/구매요청/구매요청.json";
   const SP_PO_PATHS = ["오정민매니저/발주현황/발주현황.json", "발주현황/발주현황.json"];
   const sleep_ = ms => new Promise(r=>setTimeout(r, ms));
   let spNeedLogin = false;

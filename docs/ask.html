@@ -239,7 +239,7 @@
     <li><b>단어 뜻 가르치기</b>(같은 창 아래): <code>마감 → 판매 금액</code>처럼 넣어 두면 질문 속 그 말을 바꿔 읽습니다.</li>
     <li>위쪽 버튼 줄의 <b>📝 안 된 질문</b>에 답을 못 찾았거나 '원하는 답이 아니에요'를 누른 질문이 모입니다. 질문을 누르면 바로 고르기 창이 열리고, <b>📋 모두 복사</b>로 담당자(Claude)에게 한꺼번에 고쳐 달라고 보낼 수 있습니다. 모든 사람의 안 된 질문이 한곳에 모입니다.</li>
   </ol>
-  <p class="g-note">저장한 질문 · 단어 뜻 · 안 된 질문은 <b>쉐어포인트 TDC › MMS › 물어보기</b>에 저장되어 <b>회사 계정으로 쓰는 모든 사람이 함께</b> 봅니다. 누가 저장했는지도 함께 남습니다.
+  <p class="g-note">저장한 질문 · 단어 뜻 · 안 된 질문은 <b>쉐어포인트 TDC › MMS › 오정민매니저 › 물어보기</b>에 저장되어 <b>회사 계정으로 쓰는 모든 사람이 함께</b> 봅니다. 누가 저장했는지도 함께 남습니다.
     처음 저장할 때 마이크로소프트 <b>권한 확인 창</b>이 한 번 뜨면 '수락'을 눌러 주세요. 쉐어포인트에 쓸 권한이 없는 계정은 그 브라우저에만 저장됩니다(고르기 창 아래 안내 참고).</p>
 
   <h3 id="g7">7. 자주 묻는 것</h3>
@@ -956,10 +956,10 @@ function helpHtml(){
 const LS={get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
           set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
 const PERIOD_WORDS=/(오늘|금일|어제|그제|그저께|엊그제|내일|이번\s*주|금주|지난\s*주|저번\s*주|전주|다음\s*주|차주|이번\s*달|이달|금월|지난\s*달|저번\s*달|전월|다음\s*달|내달|익월|올해|금년|이번\s*해|작년|전년|지난\s*해|재작년|내년|상반기|하반기|[1-4]\s*분기|(최근|지난|요즘)\s*\d+\s*(개월|주|일|년)|\d+\s*개월\s*(간|동안|치)?|부터|까지|~)/g;
-/* 공용 저장 — 쉐어포인트 TDC › MMS/물어보기/학습.json 에 모두가 함께 쓰는 '저장한 질문 · 단어 뜻 · 안 된 질문'.
+/* 공용 저장 — 쉐어포인트 TDC › MMS/오정민매니저/물어보기/학습.json 에 모두가 함께 쓰는 '저장한 질문 · 단어 뜻 · 안 된 질문'.
  * 바꿀 때는 '무엇을 바꿨는지(작업)'만 기록해 두고, 쉐어포인트의 최신 파일을 받아 그 위에 작업을 다시 적용해 올린다
  * (그 사이 다른 사람이 고쳤으면 eTag 가 달라 412 → 다시 받아서 재시도). 올리지 못한 작업은 이 브라우저에 남겨 두었다가 다음에 올린다. */
-const SHARE_PATH="물어보기/학습.json", CACHE_KEY="ask_share_cache_v1", PEND_KEY="ask_share_pend_v1";
+const SHARE_PATH="오정민매니저/물어보기/학습.json", CACHE_KEY="ask_share_cache_v1", PEND_KEY="ask_share_pend_v1";
 const OPS={
   rule:(d,o)=>{ d.rules=d.rules.filter(r=>r.key!==o.r.key); d.rules.unshift(o.r); d.rules=d.rules.slice(0,300); d.fails=d.fails.filter(x=>tmplKey(x.q)!==o.r.key); },
   delRule:(d,o)=>{ d.rules=d.rules.filter(r=>r.key!==o.key); },
@@ -1024,7 +1024,7 @@ async function shLoad(){   // 연결 후 한 번: 공용 파일을 받아 오고
   renderTeachChip();
 }
 function shNote(){
-  return shState==="shared" ? "☁ 모두와 공유 중 (쉐어포인트 TDC › MMS › 물어보기)"
+  return shState==="shared" ? "☁ 모두와 공유 중 (쉐어포인트 TDC › MMS › 오정민매니저 › 물어보기)"
     : shState==="need" ? "⚠ 아직 이 브라우저에만 저장됨 — 저장 버튼을 누르면 쉐어포인트 쓰기 권한 확인 창이 떠요"
     : shState==="denied" ? "⚠ 이 계정은 쉐어포인트 MMS 폴더에 쓸 권한이 없어 이 브라우저에만 저장돼요"
     : shState==="error" ? "⚠ 공유 저장에 실패해 이 브라우저에만 저장됨 (다음에 다시 시도)"
