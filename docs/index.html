@@ -1095,6 +1095,7 @@ function uploadDoc_(b){
         <button class="btn" id="erpSpConnect" type="button">☁ 쉐어포인트 연결</button>
       </div>
 
+      <div style="display:none"><!-- 2026-12-10 정민님 요청: MMS에서 받으므로 파일 직접 올리기는 숨김 -->
       <div class="erp-sep"></div>
 
       <div class="stage"><span class="n">↥</span>예비: 파일 직접 올리기</div>
@@ -1121,6 +1122,7 @@ function uploadDoc_(b){
         <button class="btn ghost" id="erpDownload" style="display:none">⬇ 결과 파일 저장</button>
       </div>
       <button class="linkbtn danger" id="erpClear" style="margin-top:10px; display:none">불러온 ERP 데이터 지우기</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1828,7 +1830,7 @@ function uploadDoc_(b){
       top.className="sp-top"+(on?" on":(window.MmsSp?" off":""));
       top.innerHTML = !window.MmsSp ? `<span class="dot"></span>이 파일에서는 쉐어포인트에 연결할 수 없습니다`
         : `<span class="dot"></span><b>${erpSpBusy ? "쉐어포인트에서 받아 계산하는 중…" : (on ? "쉐어포인트(MMS) 연결됨" : "연결 안 됨")}</b>`
-          + (on && msg ? `<span>${esc((/^재고/.test(msg)?"✅ ":"")+msg)}</span>` : (!on ? `<span>누르면 회사 계정으로 연결합니다</span>` : ""));
+          + (on && msg ? `<span>${esc((/^재고/.test(msg)?"✅ ":"")+msg)}</span>` : (!on ? `<span>맨 위 ↻ 다시 받기를 누르면 회사 계정으로 연결합니다</span>` : ""));
     }
     const c=$("#erpSpConnect");
     if(c){ c.disabled=erpSpBusy || !window.MmsSp; c.textContent = on ? "⟳ 지금 다시 받기" : "☁ 쉐어포인트 연결"; }
@@ -2336,9 +2338,9 @@ function uploadDoc_(b){
     const body=$("#erpBody"); if(!body) return;
 
     if(!erp){
-      body.innerHTML=`<p class="erp-hint">ERP의 <b>재고현황 · 판매현황 · BOM</b> 파일을 올려두면,
+      body.innerHTML=`<p class="erp-hint">쉐어포인트(MMS)의 <b>재고현황 · 판매현황 · BOM</b>에 연결해 두면,
         구매요청에 품목코드를 넣는 순간 <b>재고 · 월평균 소요량 · 소진 예상</b>이 여기에 나타납니다.</p>
-        <button class="btn ghost" data-erp="open" style="margin-top:12px">ERP 데이터 불러오기</button>`;
+        <button class="btn ghost" data-erp="open" style="margin-top:12px">☁ ERP 자료 연결</button>`;
       bindErpPanel(body); return;
     }
 
@@ -4198,7 +4200,9 @@ function mmsCommonBar(opt){
 }
 </script>
 <script>
-mmsCommonBar({ loc:'오정민매니저 › 구매요청', move:['spTop'], onReload:()=>location.reload() });
+mmsCommonBar({ loc:'오정민매니저 › 구매요청', move:['spTop'],
+  // 연결 안 됨이면 쉐어포인트 연결(로그인), 아니면 새로고침
+  onReload:()=>{ const t=document.getElementById('spTop'), c=document.getElementById('erpSpConnect'); if(t && t.classList.contains('off') && c) c.click(); else location.reload(); } });
 </script>
 </body>
 </html>
