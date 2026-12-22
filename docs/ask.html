@@ -195,6 +195,7 @@
     <tr><td>판매 순위</td><td><code>지난달 판매 상위 10</code> · <code>올해 플로우텍 판매 상위 20</code></td><td>품목별 수량·금액 순위</td></tr>
     <tr><td>거래처 판매</td><td><code>올해 대림바스 판매</code></td><td>그 거래처에 판 품목 순위</td></tr>
     <tr><td>품목 판매</td><td><code>717062 최근 6개월 판매</code> · <code>24년~25년 TP-G8109 판매현황</code></td><td>합계, 월별 막대, 주요 판매처</td></tr>
+    <tr><td>품명으로 판매</td><td><code>슬라이드바 판매현황</code> · <code>올해 필터샤워기 판매</code> · <code>슬라이드바 전체 기간 판매</code></td><td>품명에 그 말이 들어간 제품들의 합계, 제품별·월별·판매처별 (기간을 안 쓰면 최근 12개월)</td></tr>
     <tr><td>구매 단가</td><td><code>717062 최근 구매 단가</code> · <code>태희금속 구매</code></td><td>최근 구매 내역, 원화 단가, 외화(USD·CNY) 단가</td></tr>
     <tr><td>월 마감금액</td><td><code>10월 마감금액</code> · <code>대림바스 10월 마감</code> · <code>태희금속 지난달 매입 마감</code></td><td>회사별·거래처별 판매·구매 공급가액 합계</td></tr>
     <tr><td>BOM · 생산</td><td><code>FI4229 BOM 부족</code> · <code>FI4229 500개 만들려면?</code></td><td>들어가는 부품과 부족 수량</td></tr>
@@ -565,7 +566,7 @@ function guessCodes(q){            // 정확한 코드가 없으면 일부 글�
     if(toks.some(t=>kc.indexOf(t)>=0) || (words.length && words.every(w=>n.indexOf(w)>=0))) res.push(c); }
   return res;
 }
-const STOP=/^(재고|판매|구매|매입|단가|주문|입고|예정|부품|부족|몇|개월|버텨|버틸|지난달|이번달|이번주|다음주|올해|작년|최근|상위|순위|많이|팔린|팔림|품목|제품|상품|알려줘|보여줘|얼마|얼마에|샀|사온|들어오는|들어와|언제|있어|없어|태성|태성정밀|플로우텍|만들|생산|가능|개|수량|금액|거래처|구매처|판매처|확정|미출고|이번|지난|월|주|년)$/;
+const STOP=/^(제일|가장|요즘|현황|재고현황|판매현황|구매현황|판매실적|재고|판매|구매|매입|단가|주문|입고|예정|부품|부족|몇|개월|버텨|버틸|지난달|이번달|이번주|다음주|올해|작년|최근|상위|순위|많이|팔린|팔림|품목|제품|상품|알려줘|보여줘|얼마|얼마에|샀|사온|들어오는|들어와|언제|있어|없어|태성|태성정밀|플로우텍|만들|생산|가능|개|수량|금액|거래처|구매처|판매처|확정|미출고|이번|지난|월|주|년)$/;
 function findName(list, q){
   const nq=coName(q); let best="";
   for(const v of list){ const n=coName(v); if(n.length>=2 && nq.indexOf(n)>=0 && n.length>best.length) best=v; }
@@ -688,6 +689,15 @@ function answer(qRaw){
   if(want.buy){ const sup=findName(DB.supp, q); return purchases(cf, sup, q, co); }
   if(want.bom){ if(!codes.length) return choose(q, "BOM"); return bomCheck(codes[0], q); }
   if(want.sale && fam.length) return salesTop(q, co, findName(DB.cust, q), fam);
+  if(want.sale && !codes.length){          // 품명으로 물은 판매: '슬라이드바 판매현황'
+    let cust=findName(DB.cust, q);
+    if(co && cust && coName(cust).indexOf(co.slice(0,2))===0) cust="";      // '태성 슬라이드바'의 '태성'은 판매처가 아니라 회사
+    const hit=findByName(q, cust);
+    if(hit && hit.codes.length) return salesByItems({label:hit.label, codes:hit.codes, co, who:cust, n:topN(q,100),
+      maybe:cust?[]:DB.cust.filter(v=>!isGroup(v) && coName(v).toUpperCase().indexOf(flatName(hit.label))===0).slice(0,6),
+      pr:/전체\s*기간/.test(q)?null:period(q, last12())});
+    if(hit) return `'${esc(hit.label)}'에 맞는 품목을 찾지 못했어요. 품명 일부나 <b>품목코드</b>로 다시 써 주세요. 예) <code>슬라이드바 판매현황</code>`;
+  }
   if(want.sale && (!codes.length || /순위|상위|top|많이/i.test(q))){ const cust=findName(DB.cust, q); return salesTop(q, co, cust); }
   if(want.sale) return itemSales(codes[0], q);
   if(want.stock){ if(fam.length) return stockTable(fam, q); if(!codes.length) return choose(q, "재고"); return codes.map(stockCard).join("<hr>"); }
@@ -815,6 +825,61 @@ function salesTop(q, co, cust, only){
     <table><tr><th class="n" style="width:46px">순위</th><th>품목</th><th class="n">수량</th><th class="n">금액</th></tr>
     ${list.map(([c,x],i)=>`<tr><td class="n">${i+1}</td><td><button class="chip" data-q="${esc(c)}" style="padding:2px 8px">${esc(c)}</button> ${esc((DB.items[c]||{}).n||"")}</td><td class="n">${fmt(x.q)}</td><td class="n">${won(x.a)}</td></tr>`).join("")}</table>`;
 }
+// 품명으로 물은 판매 — '슬라이드바 판매현황' → 품명에 '슬라이드바'가 들어간 제품들
+// 질문에서 기간·거래처·회사·'판매현황' 같은 말을 빼고 남은 낱말을 품명에서 찾는다 (띄어쓰기는 무시)
+const SALE_WORDS=/(판매|매출|출고|납품)\s*(현황|실적|내역|수량|금액|추이|순위|량|액|처별|처)?|거래처별|업체별|품목별|제품별|모델별|월별|전체\s*기간|현황|실적|내역|합계|순위|(?:상위|top)\s*\d*|\d+\s*(위|개|등)|그룹사|태성정밀|태성|플로우텍|플로텍|flowtech/gi;
+const SALE_FILL=/^(좀|다|잘|뭐|뭐가|무엇|어떤|제일|가장|많이|적게|팔린|팔렸|팔렸어|팔렸는지|팔려|팔리는|팔았어|팔았는지|얼마나|얼마|얼마야|몇|몇개|총|전체|전부|모두|모든|품목|제품|상품|품명|관련|대한|대해|대해서|것|거|건|별|중|중에|에서|요즘|최근|지금까지|알려줘|알려|알려주세요|보여줘|보여|보여주세요|주세요|해줘|조회|포함|잉곳|합금|광재|수량|금액|년|월|주|일)$/;
+const flatName=v=>String(v||"").toUpperCase().replace(/\s+/g,"");
+function nameWords(q, cust){
+  const ck=coName(cust||"").toUpperCase();
+  return (noDates(q).replace(PERIOD_WORDS," ").replace(SALE_WORDS," ").match(/[가-힣A-Za-z0-9]{2,}/g)||[])
+    .filter(w=>!/^\d{1,3}$/.test(w) && !SALE_FILL.test(w) && !(ck && ck.indexOf(w.toUpperCase())>=0));
+}
+function findByName(q, cust){          // {codes, label} — 품명에 있는 낱말이 하나도 없으면 null
+  const ws=nameWords(q, cust); if(!ws.length) return null;
+  const names=Object.keys(DB.items).filter(c=>!skip(c)).map(c=>[c, flatName(DB.items[c].n)]);
+  const has=w=>names.some(x=>x[1].indexOf(w)>=0);
+  const used=[];
+  for(const w0 of ws){                 // '슬라이드바는' '슬라이드바의' 처럼 붙은 조사는 떼고 찾는다
+    const w=w0.toUpperCase(), cut=w.replace(/(으로|에서|은|는|이|가|을|를|의|도|만|로)$/,"");
+    if(has(w)) used.push(w); else if(cut.length>=2 && cut!==w && has(cut)) used.push(cut); else return {codes:[], label:ws.join(" ")};
+  }
+  return {codes:names.filter(x=>used.every(w=>x[1].indexOf(w)>=0)).map(x=>x[0]), label:used.join(" ")};
+}
+const last12=()=>({from:ymOf(monthsBack(12))+"-01", to:new Date().toISOString().slice(0,10), label:"최근 12개월"});
+// 여러 제품의 판매현황 — 합계 · 월별 · 제품별 · 판매처별. o: {label, codes, pr(없으면 전체 기간), co, who, inclGroup, n, note}
+function salesByItems(o){
+  const set=new Set(o.codes), whoK=coName(o.who||"");
+  const all=DB.sales.filter(r=>set.has(r.c) && (o.inclGroup||!r.g) && (!o.co||r.co===o.co) && (!whoK||coName(r.v).indexOf(whoK)>=0));
+  const pr=o.pr, rows=pr?all.filter(r=>r.d>=pr.from && r.d<=pr.to):all;
+  const sum=rs=>rs.reduce((t,r)=>{ t.q+=r.q; t.a+=r.a; return t; },{q:0,a:0});
+  const group=kf=>{ const by={}; rows.forEach(r=>{ const k=kf(r)||"-", x=by[k]=by[k]||{q:0,a:0,n:0,d:""}; x.q+=r.q; x.a+=r.a; x.n++; if(r.d>x.d) x.d=r.d; }); return Object.entries(by).sort((x,y)=>y[1].q-x[1].q); };
+  const t=sum(rows), T=sum(all);
+  const head=[`'${o.label}' 제품`, o.who&&o.who+" (판매처)", o.co, pr?pr.label:"전체 기간"].filter(Boolean).map(esc).join(" · ");
+  const base=[o.co, o.who, o.label].filter(Boolean).join(" ");
+  const more=`<div class="pick">${["이번 달","지난달","올해","작년","전체 기간"].filter(x=>x!==(pr?pr.label:"전체 기간")).map(x=>`<button class="chip" data-q="${esc(x+" "+base+" 판매현황")}">${x}</button>`).join("")}</div>`;
+  const allLine=pr&&all.length?`<br>자료 전체 기간(${all.reduce((m,r)=>r.d<m?r.d:m,"9999").slice(0,7)}부터) 합계는 ${fmt(T.q)}개 · ${won(T.a)}`:"";
+  const foot=`<div class="sm">품명에 '${esc(o.label)}'이(가) 들어간 품목 기준${o.inclGroup?"":" · 그룹사 내부거래 제외"} · 금액은 공급가액${allLine}</div>`;
+  if(!rows.length) return `<h4>${head} 판매현황</h4>이 기간에는 판매 기록이 없어요.${foot}${more}`;
+  const items=group(r=>r.c), custs=group(r=>r.v), months=group(r=>r.d.slice(0,7)).sort((x,y)=>x[0].localeCompare(y[0]));
+  const n=o.n||100, mx=Math.max(1,...months.map(m=>m[1].q));
+  return `<h4>${head} 판매현황</h4>
+    ${(o.maybe||[]).length?`<div class="sm">혹시 판매처를 찾으셨나요?</div><div class="pick">${o.maybe.map(v=>`<button class="chip" data-q="${esc((pr&&pr.label!=="최근 12개월"?pr.from+"~"+pr.to+" ":"")+v)} 판매">${esc(v)}</button>`).join("")}</div>`:""}
+    <div class="big">${fmt(t.q)}개 · ${won(t.a)}</div>
+    <div class="sm">${pr?`${pr.from} ~ ${pr.to} · `:""}팔린 제품 ${items.length}종 · ${rows.length.toLocaleString()}건</div>
+    <div style="margin-top:12px;font-weight:700">제품별</div>
+    <table><tr><th>품목</th><th class="n">수량</th><th class="n">금액</th><th class="n">최근 판매일</th></tr>
+    ${items.slice(0,n).map(([c,x])=>`<tr><td class="wrap"><button class="chip" data-q="${esc(c)} ${esc(!pr||pr.label==="최근 12개월"||!pr.from||pr.to>"9"?"":pr.from+"~"+pr.to)} 판매현황" style="padding:2px 8px">${esc(c)}</button> ${esc((DB.items[c]||{}).n||"")}</td><td class="n"><b>${fmt(x.q)}</b></td><td class="n">${won(x.a)}</td><td class="n" style="white-space:nowrap">${x.d}</td></tr>`).join("")}
+    <tr><th>합계${items.length>n?` (${items.length}종 전체)`:""}</th><th class="n">${fmt(t.q)}</th><th class="n">${won(t.a)}</th><th></th></tr></table>
+    ${months.length>1?`<div style="margin-top:12px;font-weight:700">월별</div>
+    <table><tr><th>월</th><th class="n">수량</th><th class="n">금액</th><th style="width:40%"></th></tr>
+    ${months.slice(-24).map(([m,x])=>`<tr><td style="white-space:nowrap">${m}</td><td class="n">${fmt(x.q)}</td><td class="n">${won(x.a)}</td><td><div style="height:10px;border-radius:3px;background:#3f7f8c;width:${(Math.max(0,x.q)/mx*100).toFixed(0)}%"></div></td></tr>`).join("")}</table>
+    ${months.length>24?`<div class="sm">최근 24개월만 보여 드려요</div>`:""}`:""}
+    ${o.who?"":`<div style="margin-top:12px;font-weight:700">판매처별${custs.length>10?" (상위 10곳)":""}</div>
+    <table><tr><th>판매처</th><th class="n">수량</th><th class="n">금액</th></tr>
+    ${custs.slice(0,10).map(([v,x])=>`<tr><td class="wrap">${esc(v)}</td><td class="n">${fmt(x.q)}</td><td class="n">${won(x.a)}</td></tr>`).join("")}</table>`}
+    ${foot}${more}`;
+}
 function purchases(codes, sup, q, co){
   if(co && sup && coName(sup).indexOf(co.slice(0,2))>=0) co="";   // 구매처 이름의 '태성'(예: 태성산업)을 회사로 읽지 않게
   const pr=period(q, null);
@@ -933,6 +998,7 @@ function helpHtml(){
       <tr><td>재고 · 몇 개월 버텨?</td><td><code>717062 재고</code>, <code>717062 몇 개월 버텨?</code></td></tr>
       <tr><td>판매 순위</td><td><code>지난달 플로우텍 판매 상위 10</code>, <code>올해 대림바스 판매</code></td></tr>
       <tr><td>품목 판매</td><td><code>717062 최근 6개월 판매</code></td></tr>
+      <tr><td>품명으로 판매</td><td><code>슬라이드바 판매현황</code>, <code>올해 필터샤워기 판매</code></td></tr>
       <tr><td>BOM 부품</td><td><code>FI4229 BOM 부족</code>, <code>FI4229 500개 만들려면?</code></td></tr>
       <tr><td>구매 단가</td><td><code>717062 최근 구매 단가</code>, <code>태희금속 구매</code></td></tr>
       <tr><td>확정 주문</td><td><code>대림바스 주문</code>, <code>717062 주문</code></td></tr>
@@ -1047,7 +1113,8 @@ function guessSpec(q){
   const codes=findCodes(noDates(s));
   const co=/플로우텍|플로텍|flowtech/i.test(s)?"플로우텍":(/태성/.test(s)?"태성정밀":"");
   const pr=period(s, null);
-  return {src, who:who||"", item:codes[0]||"", co, grp:/거래처별|업체별/.test(s)?"v":/품목별/.test(s)?"c":/월별/.test(s)?"m":"none",
+  const byName=src==="sales" && !codes.length ? findByName(s, who) : null, nm=byName && byName.codes.length ? byName.label : "";
+  return {src, who:who||"", item:codes[0]||nm, co, grp:/거래처별|업체별/.test(s)?"v":/품목별/.test(s)?"c":/월별/.test(s)?"m":nm?"c":"none",
     val:/금액|마감|매출액|공급가/.test(s)?"a":"both", inclGroup:false,
     pmode:"q", from:pr?pr.from:"", to:pr?pr.to:""};
 }
@@ -1098,7 +1165,16 @@ function runSpec(spec, q){
 }
 function savedAnswer(q){
   const r=SH.rules.find(x=>x.key===tmplKey(q));
-  return r ? runSpec(r.spec, q) : null;
+  if(!r) return null;
+  const sp=r.spec||{};
+  // 예전 고르기 창은 품명을 써도 처음 값이 '합계만'이라 합계만 저장됐다 → 제품별 판매현황으로 답한다 (sv:2 부터는 고른 그대로)
+  if(sp.src==="sales" && sp.item && sp.grp==="none" && !(sp.sv>=2)){
+    const k=flatName(sp.item), codes=Object.keys(DB.items).filter(c=>!skip(c) && (flatName(c).indexOf(k)>=0 || flatName(DB.items[c].n).indexOf(k)>=0));
+    const saved=sp.from||sp.to ? {from:sp.from||"", to:sp.to||"9999", label:(sp.from||"처음")+" ~ "+(sp.to||"오늘")} : null;
+    const pr=sp.pmode==="none" ? null : sp.pmode==="fixed" ? saved : period(applyAlias(q), saved||last12());
+    if(codes.length) return salesByItems({label:sp.item, codes, pr, co:sp.co, who:sp.who, inclGroup:sp.inclGroup});
+  }
+  return runSpec(sp, q);
 }
 // 고르기 창
 function openTeach(q){
@@ -1136,7 +1212,7 @@ function openTeach(q){
   document.body.appendChild(ov);
   const g=id=>document.getElementById(id);
   const cur=()=>({src:g("tSrc").value, pmode:g("tPm").value, from:g("tFrom").value, to:g("tTo").value, who:g("tWho").value.trim(),
-    item:g("tItem").value.trim(), co:g("tCo").value, grp:g("tGrp").value, val:g("tVal").value, inclGroup:g("tGrpCo").checked});
+    item:g("tItem").value.trim(), co:g("tCo").value, grp:g("tGrp").value, val:g("tVal").value, inclGroup:g("tGrpCo").checked, sv:2});
   const prev=()=>{ try{ g("tPrev").innerHTML=runSpec(cur(), g("tQ").value); }catch(e){ g("tPrev").textContent="계산하지 못했어요: "+e.message; } };
   const lists=()=>{
     g("tAlist").innerHTML=SH.aliases.map(a=>`<span class="tag-a">${esc(a.from)} → ${esc(a.to)} <button type="button" data-adel="${esc(a.from)}">✕</button></span>`).join("")||'<span class="sm">없음</span>';
@@ -1186,7 +1262,10 @@ function setStatus(t){ $("#status").innerHTML=t; }
 function say(html, who){
   const d=document.createElement("div"); d.className="msg "+who;
   if(who==="me") d.textContent=html; else d.innerHTML=html;
-  $("#chat").appendChild(d); d.scrollIntoView({block:"end", behavior:"smooth"});
+  $("#chat").appendChild(d);
+  // 화면보다 긴 답은 맨 위(합계·제품별)부터 보이게
+  const tall=who!=="me" && d.offsetHeight>window.innerHeight*0.6; if(tall) d.style.scrollMarginTop="120px";
+  d.scrollIntoView({block:tall?"start":"end", behavior:"smooth"});
   return d;
 }
 function ask(q){
