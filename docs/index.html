@@ -4204,5 +4204,77 @@ mmsCommonBar({ loc:'오정민매니저 › 구매요청', move:['spTop'],
   // 연결 안 됨이면 쉐어포인트 연결(로그인), 아니면 새로고침
   onReload:()=>{ const t=document.getElementById('spTop'), c=document.getElementById('erpSpConnect'); if(t && t.classList.contains('off') && c) c.click(); else location.reload(); } });
 </script>
+<style id="ts-dark-skin">/* ▼ 어두운 새 스타일 (2026-12-24) 시작 : 화면 색·모양만 바꿉니다(인쇄는 그대로). 이 style 묶음을 지우면 예전 모습으로 돌아갑니다 */
+@font-face{font-family:"TS Pretendard";src:url("../../common/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@media screen{
+html:not(#_){--navy:#e8ecfb;--navy-2:#e8ecfb;--bg:#232b5a;--surface:#1e2550;--surface-2:#2a3266;--border:#323b70;--border-strong:#4a558f;--ink:#e8ecfb;--muted:#b4bbe0;--faint:#929bc9;--accent:#84c3d3;--accent-ink:#1e2550;--accent-soft:#2a3266;--ring:rgba(226, 231, 253, 0.6);--t-dev:#99bae5;--t-mat:#eca762;--t-prod:#7ecaa6;--t-qa:#c9a5f1;--s-new:#e1ad5a;--s-prog:#99bae5;--s-done:#7ecaa6;--s-late:#ff9972;--risk-1:#ff9689;--risk-2:#e1ad5a;--risk-3:#7ecaa6;--shadow:0 14px 28px -16px #000000a6}
+html:not(#_) body{font-family:"TS Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+html:not(#_) header.top{background:#2a3266}
+html:not(#_) .sp-top .dot{background:#46518c}
+html:not(#_) .sp-top.on .dot{background:#009868}
+html:not(#_) .sp-top.off .dot{background:#b17000}
+html:not(#_) .brand-sub{color:#929bc9}
+html:not(#_) .ptab.on{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#f8fafb}
+html:not(#_) .ptab-badge{background:#bd3930}
+html:not(#_) .sal-bars .b i{background:linear-gradient(95deg,#3a35e0,#7b3ff2)}
+html:not(#_) .sal-bars .b .tip{background:#2a3266;color:#f8fafb}
+html:not(#_) .ord-buy .s{color:#91b7ff}
+html:not(#_) .ord-tabs button.on{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#f8fafb}
+html:not(#_) .ord-tabs button.on .c{color:#f8fafb}
+html:not(#_) .og-tag.make{color:#91b7ff}
+html:not(#_) .btn{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#fff}
+html:not(#_) .btn.ghost:hover{background:#2a3266}
+html:not(#_) .tab.on{background:linear-gradient(95deg,#3a35e0,#7b3ff2)}
+html:not(#_) .conn.cloud .dot{background:#2f9569}
+html:not(#_) .conn.local .dot{background:#50474a}
+html:not(#_) .conn.err .dot{background:#be6152}
+html:not(#_) .banner button{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#fff}
+html:not(#_) .modal-bg{background:rgba(5,8,25,0.6)}
+html:not(#_) .stage .n{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#fff}
+html:not(#_) .guide-btn{background:linear-gradient(95deg,#3a35e0,#7b3ff2)}
+html:not(#_) .guide-body h3 .n{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#fff}
+html:not(#_) .g-pill.green i{background:#2f7d5c}
+html:not(#_) .g-pill.grey i{background:#a77618}
+html:not(#_) .po-note::before{background:#46518c}
+html:not(#_) .po-note.s1{--pc:#b4bbe0}
+html:not(#_) .po-note.s2{--pc:#91b7ff}
+html:not(#_) .po-note.s3{--pc:#f99f54}
+html:not(#_) .po-note.s4{--pc:#71d085}
+html:not(#_) .po-note.s5{--pc:#72cac0}
+html:not(#_) .erp-files .tag.unknown{background:#2a3266}
+html:not(#_) .badge-rec{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#fff}
+html:not(#_) .erp-auto .st .dot{background:#46518c}
+html:not(#_) .erp-auto.on .st .dot{background:#2f7d5c}
+html:not(#_) .erp-auto.off .st .dot{background:#a77618}
+html:not(#_) .erp-sep{background:#2a3266}
+html:not(#_) #toast{background:#2a3266;color:#eef2f4}
+html:not(#_) .mms-bar{font-family:"TS Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#232b5a;color:#e8ecfb;border-bottom:1px solid #323b70}
+html:not(#_) .mms-bar.drag{outline:2px dashed #4b89d1;background:#2a3266}
+html:not(#_) .mms-bar > button{background:#1e2550;color:#e8ecfb}
+html:not(#_) .mms-bar > .mms-up{background:linear-gradient(95deg,#3a35e0,#7b3ff2);border-color:#4888d5}
+html:not(#_) [style^="color:#2563eb"],html:not(#_) [style*=";color:#2563eb"],html:not(#_) [style*="; color:#2563eb"]{color:#91b7ff!important}
+html:not(#_) [style^="color:#7c3aed"],html:not(#_) [style*=";color:#7c3aed"],html:not(#_) [style*="; color:#7c3aed"]{color:#baa8ff!important}
+html:not(#_) svg :not(text)[fill="#7c3aed" i]{fill:#aa8fff}
+html:not(#_) [style*="background:#7c3aed;"],html:not(#_) [style$="background:#7c3aed"]{background-color:#aa8fff!important}
+html:not(#_) [style*=";color:#7c3aed"]{color:#aa8fff!important}
+html:not(#_){color-scheme:dark;background:#10152f}
+html:not(#_) body{min-height:100vh;background:linear-gradient(180deg,#141a3a,#10152f) fixed;color:#e8ecfb;font-family:"TS Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+html:not(#_) dialog{background:#1e2550;color:#e8ecfb}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),select,textarea){background-color:#232b5a;color:#e8ecfb;border:1px solid #3a4580}
+html:not(#_) :is(input[type=checkbox],input[type=radio]){accent-color:#7b5cff}
+html:not(#_) ::selection{background:#4b49d8;color:#fff}
+html:not(#_) ::placeholder{color:#8b94c4}
+html:not(#_) .mms-bar{background:#0c1130;color:#c6cdf0;border-color:#2a3263;font-family:inherit}
+html:not(#_) .mms-bar.ok{background:#0c1130;color:#8fe3bf;border-color:#2a3263}
+html:not(#_) .mms-bar.err{background:#3a1f3c;color:#ffb3a8;border-color:#6d3550}
+html:not(#_) .mms-bar.drag{background:#232b5a;outline-color:#9ab8ff}
+html:not(#_) .mms-bar button{background:#1e2550;color:#e8ecfb;border-color:#3a4580;border-radius:8px}
+html:not(#_) .mms-bar button:hover{background:#2f3873}
+html:not(#_) .mms-bar .mms-up{background:linear-gradient(95deg,#3a35e0,#7b3ff2);border-color:transparent;color:#fff}
+html:not(#_) header.top{background:#0c1130;border-bottom-color:transparent;box-shadow:none}
+html:not(#_) :is(#themeBtn,#themeToggle){display:none}
+
+}
+/* ▲ 어두운 새 스타일 끝 */</style>
 </body>
 </html>
