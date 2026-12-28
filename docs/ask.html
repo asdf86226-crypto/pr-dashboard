@@ -246,7 +246,7 @@
   <h3 id="g7">7. 자주 묻는 것</h3>
   <dl class="g-faq">
     <dt>숫자가 이카운트와 다르게 나와요.</dt>
-    <dd>위쪽 상태 줄의 <b>재고 기준 시각</b>을 확인하세요. 자료는 매시간 갱신이라 방금 입력한 전표는 다음 정각 이후에 반영됩니다. 그룹사 거래·불량창고 제외 기준(5번)도 확인하세요.</dd>
+    <dd>위쪽 상태 줄의 <b>기준 시각</b>을 확인하세요. 자료는 매시간 갱신이라 방금 입력한 전표는 다음 정각 이후에 반영됩니다. 그룹사 거래·불량창고 제외 기준(5번)도 확인하세요.</dd>
     <dt>"자료를 아직 불러오지 못했어요"가 나와요.</dt>
     <dd>위쪽 <b>☁ 회사 계정으로 연결</b>(또는 <b>⟳ 새로 불러오기</b>)을 누르세요.</dd>
     <dt>최신 자료로 다시 받고 싶어요.</dt>
@@ -263,6 +263,63 @@
   </form>
 </main>
 
+<style>
+  .mms-asof{font-weight:600}
+  html:not(#_) .mms-asof.late{background:#ed6c00;color:#160c02;padding:1px 9px;border-radius:999px}
+</style>
+<script>
+(function () {
+  /* ── 자료 기준 시각 (2026-12-28) ── 포털 common/mms-store.js 와 정민님 대시보드 4개가 같은 규칙을 쓴다.
+   * 항목: { label:'태성정밀', t:시각, kind:'auto'(이카운트 자동) | 'daily'(BOM, 하루 한 번) | 'file'(올린 엑셀) | 'save'(직접 입력 저장), got:받은 시각 }
+   * 자동 수집은 평일 07~19시 매시 정각. 한 번 빠진 것은 봐주고, 정각에서 1시간 30분이 지나도 그 회차 자료가 없으면 '늦음'.
+   * 밤(20시~08시 30분)과 주말에는 원래 새 자료가 없으므로 늦음으로 보지 않는다. */
+  var ASOF_H = 36e5;
+  function asofKst(t) { return new Date(t + 9 * ASOF_H); }      // getUTC… 로 읽으면 한국 시각
+  function asofFmt(t) {
+    var d = asofKst(t), p = function (n) { return String(n).padStart(2, '0'); };
+    return (d.getUTCFullYear() !== asofKst(Date.now()).getUTCFullYear() ? d.getUTCFullYear() + '-' : '') +
+      p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+  function asofLate(x, now) {
+    if (x.kind !== 'auto' && x.kind !== 'daily') return false;
+    var k = asofKst(now), wd = k.getUTCDay(), hm = k.getUTCHours() * 60 + k.getUTCMinutes();
+    if (wd === 0 || wd === 6 || hm < 510 || hm >= 1200) return false;
+    if (x.kind === 'daily') return now - x.t > 50 * ASOF_H;
+    var slot = Math.floor((now - 1.5 * ASOF_H) / ASOF_H) * ASOF_H;
+    for (var i = 0; i < 100; i++, slot -= ASOF_H) {
+      var s = asofKst(slot), h = s.getUTCHours(), w = s.getUTCDay();
+      if (w >= 1 && w <= 5 && h >= 7 && h <= 19) break;
+    }
+    return x.t < slot;
+  }
+  /* → { text, late } : late 1 = 수집이 늦어짐(주황), 2 = 받아 둔 지 오래됨(다시 받기 안내) */
+  function asofLine(items) {
+    items = (items || []).filter(function (x) { return x && isFinite(x.t) && x.t > 0; });
+    if (!items.length) return null;
+    var now = Date.now(), auto = [], rest = [], late = 0;
+    items.forEach(function (x) {
+      if (asofLate(x, x.got || now)) late = 1;
+      else if (!late && asofLate(x, now) && performance.now() > 60000) late = 2;   // 막 열어 새로 받는 중일 때는 안내하지 않는다
+      (x.kind === 'auto' || x.kind === 'daily' ? auto : rest).push(x.label + ' ' + asofFmt(x.t));
+    });
+    var s = (auto.length ? [auto.join(' · ') + ' 기준'] : []).concat(rest).join(' · ');
+    return { late: late, text: late === 1 ? '⚠ 업데이트가 늦어지고 있어요 · ' + s
+      : late === 2 ? '🕒 ' + s + ' · 연 지 오래됐어요, ↻ 다시 받기를 눌러 주세요' : '✅ ' + s };
+  }
+
+  window.mmsAsofLine = asofLine;
+  /* 공통 줄에 기준 시각을 보여 준다. 줄이 만들어지기 전에 불러도 window.__mmsAsof 에 남아 있다가 줄이 생길 때 그려진다 */
+  window.mmsAsof = function (items) {
+    if (items) window.__mmsAsof = items;
+    var el = document.getElementById('mmsAsof'); if (!el) return;
+    var line = asofLine(window.__mmsAsof);
+    el.hidden = !line; el.textContent = line ? line.text : '';
+    el.className = 'mms-asof' + (line && line.late === 1 ? ' late' : '');
+    el.title = '이 화면이 쓰는 자료의 기준 시각입니다. 이카운트 자료는 평일 07~19시에 매시간 업데이트됩니다.';
+  };
+  setInterval(function () { window.mmsAsof(); }, 60 * 1000);
+})();
+</script>
 <script src="mms-sharepoint.js"></script>
 <script>
 (function(){
@@ -428,6 +485,15 @@ function hdr(rows, need){
 function colsOf(rows,hi){ const m={}; (rows[hi]||[]).forEach((c,i)=>{ const k=erpHdrKey(c); if(k && m[k]==null) m[k]=i; }); return m; }
 const pick=(m,names)=>{ for(const n of names) if(m[n]!=null) return m[n]; return null; };
 
+let ASOF=[];
+/* 회사별 자료 기준 시각(2026-12-28): 회사마다 가장 오래된 파일 시각 = 모두 반영된 시각. 맨 위 공통 줄이 그린다 */
+function mmsAsofItems(list){
+  const by = {}, now = Date.now();
+  for(const x of list){ const t = Date.parse(x.meta && x.meta.lastModifiedDateTime); if(!isFinite(t)) continue;
+    if(!by[x.co] || t < by[x.co].t) by[x.co] = { label:x.co, t, kind:'auto', got:now }; }
+  return ['태성정밀','플로우텍'].map(c => by[c]).filter(Boolean);
+}
+function mmsAsofShow(items){ window.__mmsAsof = items || []; if(window.mmsAsof) window.mmsAsof(); }
 async function loadAll(interactive){
   const metas=[];
   for(const rep of REPORTS) for(const co of COS){
@@ -438,6 +504,7 @@ async function loadAll(interactive){
   // 창고별재고현황이 있는 회사는 재고현황(전체 합계)을 쓰지 않는다
   for(let i=metas.length-1;i>=0;i--){ const m=metas[i];
     if(m.rep==="재고현황" && metas.some(x=>x.co===m.co && x.rep==="창고별재고현황")) metas.splice(i,1); }
+  ASOF=mmsAsofItems(metas.filter(m=>m.rep!=="BOM"));
   let poMeta=null;
   for(const pp of PO_PATHS){ try{ poMeta=await MmsSp.meta(pp, false); PO_PATH=pp; break; }catch(e){} }
   const sig=metas.map(m=>m.meta.eTag).join("|")+"|"+(poMeta?poMeta.eTag:"");
@@ -1258,6 +1325,7 @@ document.addEventListener("click", e=>{
 }, true);
 
 /* ===================== 화면 ===================== */
+function asofHtml(){ const l=window.mmsAsofLine&&mmsAsofLine(ASOF); return l?`<span class="mms-asof${l.late===1?" late":""}">${esc(l.text)}</span> · `:""; }
 function setStatus(t){ $("#status").innerHTML=t; }
 function say(html, who){
   const d=document.createElement("div"); d.className="msg "+who;
@@ -1293,7 +1361,7 @@ async function start(interactive){
     if(interactive) await MmsSp.token(true);
     await loadAll(false);
     const n=Object.keys(DB.items).length;
-    setStatus(`● <b>쉐어포인트(MMS) 연결됨</b> · 재고 ${stamp(DB.at["창고별재고현황"]||DB.at["재고현황"])} 기준 (불량창고 제외) · 품목 ${n.toLocaleString()}개 · 판매 ${DB.sales.length.toLocaleString()}건 · 구매 ${DB.buys.length.toLocaleString()}건 · 주문 ${DB.orders.filter(o=>!o.done).length.toLocaleString()}건${DB.pos?` · 발주 ${(DB.pos.items||[]).length}건`:""}`);
+    setStatus(`${asofHtml()}● <b>쉐어포인트(MMS) 연결됨</b> · 재고는 불량창고 제외 · 품목 ${n.toLocaleString()}개 · 판매 ${DB.sales.length.toLocaleString()}건 · 구매 ${DB.buys.length.toLocaleString()}건 · 주문 ${DB.orders.filter(o=>!o.done).length.toLocaleString()}건${DB.pos?` · 발주 ${(DB.pos.items||[]).length}건`:""}`);
     shLoad();   // 공용 '저장한 질문 · 단어 뜻 · 안 된 질문'
     btn.textContent="⟳ 새로 불러오기"; $("#q").disabled=false; $("#send").disabled=false; $("#q").focus();
     if(!$("#chat").children.length) say("안녕하세요! 재고 · 판매 · 구매 · BOM · 주문 · 입고 예정을 물어보세요 🙂<br>"+helpHtml(), "bot");

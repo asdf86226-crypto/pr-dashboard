@@ -1745,6 +1745,14 @@ function uploadDoc_(b){
   let erpSpBusy=false, erpSpMsg="";
   function erpSpState(){ try{ return JSON.parse(localStorage.getItem(ERPSPKEY)||"null"); }catch(e){ return null; } }
   function erpSpSave(o){ try{ o ? localStorage.setItem(ERPSPKEY, JSON.stringify(o)) : localStorage.removeItem(ERPSPKEY); }catch(e){} }
+  /* 회사별 자료 기준 시각(2026-12-28): 회사마다 가장 오래된 파일 시각 = 모두 반영된 시각. 맨 위 공통 줄이 그린다 */
+  function mmsAsofItems(list){
+    const by = {}, now = Date.now();
+    for(const x of list){ const t = Date.parse(x.meta && x.meta.lastModifiedDateTime); if(!isFinite(t)) continue;
+      if(!by[x.co] || t < by[x.co].t) by[x.co] = { label:x.co, t, kind:'auto', got:now }; }
+    return ['태성정밀','플로우텍'].map(c => by[c]).filter(Boolean);
+  }
+  function mmsAsofShow(items){ window.__mmsAsof = items || []; if(window.mmsAsof) window.mmsAsof(); }
   function erpSpOn(){ const s=erpSpState(); return !!(s && s.on && window.MmsSp); }
   function erpCsvFile(name, header, rows){
     const cell=v=>{ const t=String(v==null?"":v); return /[",\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; };
@@ -1768,6 +1776,8 @@ function uploadDoc_(b){
       const spBom=metas.filter(m=>m.rep==="BOM");
       const sig=JSON.stringify([metas.map(m=>m.meta.eTag)]);
       const st=erpSpState()||{};
+      const asof=mmsAsofItems(metas.filter(m=>m.rep!=="BOM"));     // BOM 은 하루 한 번이라 따로 적는다
+      if(st.on) erpSpSave(Object.assign({}, st, {asof}));
       if(!interactive && st.sig===sig && erp && erp.src==="sp" && erp.calc===ERP_CALC) return false;
       const files=[];
       let bomNote="⚠ 쉐어포인트에 BOM 파일이 없습니다 — 월평균은 직접 판매만으로 계산 (MMS BOM_MENU 설정 확인)";
@@ -1797,7 +1807,7 @@ function uploadDoc_(b){
       if(orders.files) built.orderNote=`주문서 ${orders.files}개 · 미출고 주문 ${Object.keys(orders.open).length.toLocaleString()}품목 · OEM 거래처 ${orders.cust.size}곳`
         + (orders.late?` · 납기 ${ORD_GRACE}일 넘게 지난 진행중 ${orders.late}건은 이미 나간 것으로 제외`:"");
       erp=built; saveErpLocal(built);
-      erpSpSave({on:true, sig, at:Date.now()});
+      erpSpSave({on:true, sig, at:Date.now(), asof});
       erpSpMsg=`✅ 재고 ${built.stockAt} 기준${built.badWh?" (불량창고 제외)":""} · 품목 ${(built.n||0).toLocaleString()}개 · 판매 최근 12개월 · ${bomNote}`;
       console.log("[ERP] 쉐어포인트 계산\n"+lines.join("\n"));
       return true;
@@ -1824,9 +1834,12 @@ function uploadDoc_(b){
       : `<div class="st"><span class="dot"></span>${erpSpBusy ? "쉐어포인트에서 받아 계산하는 중…" : (on ? "쉐어포인트(MMS) 연결됨" : "연결 안 됨")}</div>
          <div class="sub">${esc(erpSpMsg || (on ? erpSpSummary() : "회사 마이크로소프트 계정으로 로그인합니다. 연결하면 아래 직접 올린 파일 대신 이 결과를 씁니다."))}</div>`;
     // 제목줄 오른쪽 아래에도 같은 내용 (끝의 '다시 계산합니다' 안내는 빼고)
+    const asofNow=on && (erpSpState()||{}).asof || [];
+    mmsAsofShow(asofNow);
     const top=$("#spTop");
     if(top){
-      const msg=(erpSpMsg || (on ? erpSpSummary() : "")).replace(/\s*—\s*바뀐 파일이.*$/,"");
+      const msg=(erpSpMsg || (on ? erpSpSummary() : "")).replace(/\s*—\s*바뀐 파일이.*$/,"")
+        .replace(/^(?:✅ )?재고 .*? 기준( \(불량창고 제외\))?/, (a,b)=>asofNow.length ? (b?"불량창고 재고는 제외":"쉐어포인트 재고") : a);
       top.className="sp-top"+(on?" on":(window.MmsSp?" off":""));
       top.innerHTML = !window.MmsSp ? `<span class="dot"></span>이 파일에서는 쉐어포인트에 연결할 수 없습니다`
         : `<span class="dot"></span><b>${erpSpBusy ? "쉐어포인트에서 받아 계산하는 중…" : (on ? "쉐어포인트(MMS) 연결됨" : "연결 안 됨")}</b>`
@@ -4157,6 +4170,9 @@ function uploadDoc_(b){
   .mms-bar *{box-sizing:border-box}
   .mms-bar b{font-weight:600}
   .mms-bar .mms-loc{white-space:nowrap}
+  .mms-bar .mms-asof{font-weight:600}
+  .mms-bar .mms-asof[hidden]{display:none}
+  html:not(#_) .mms-bar .mms-asof.late{background:#ed6c00;color:#160c02;padding:1px 9px;border-radius:999px}
   .mms-bar .mms-t{flex:1;min-width:180px;display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
   .mms-bar .mms-t > *{margin:0 !important;padding:0 !important;justify-content:flex-start !important;text-align:left !important;
     font-size:inherit !important;color:inherit;background:none;border:0;line-height:inherit}
@@ -4167,12 +4183,66 @@ function uploadDoc_(b){
   @media print{.mms-bar{display:none}}
 </style>
 <script>
+(function () {
+  /* ── 자료 기준 시각 (2026-12-28) ── 포털 common/mms-store.js 와 정민님 대시보드 4개가 같은 규칙을 쓴다.
+   * 항목: { label:'태성정밀', t:시각, kind:'auto'(이카운트 자동) | 'daily'(BOM, 하루 한 번) | 'file'(올린 엑셀) | 'save'(직접 입력 저장), got:받은 시각 }
+   * 자동 수집은 평일 07~19시 매시 정각. 한 번 빠진 것은 봐주고, 정각에서 1시간 30분이 지나도 그 회차 자료가 없으면 '늦음'.
+   * 밤(20시~08시 30분)과 주말에는 원래 새 자료가 없으므로 늦음으로 보지 않는다. */
+  var ASOF_H = 36e5;
+  function asofKst(t) { return new Date(t + 9 * ASOF_H); }      // getUTC… 로 읽으면 한국 시각
+  function asofFmt(t) {
+    var d = asofKst(t), p = function (n) { return String(n).padStart(2, '0'); };
+    return (d.getUTCFullYear() !== asofKst(Date.now()).getUTCFullYear() ? d.getUTCFullYear() + '-' : '') +
+      p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+  function asofLate(x, now) {
+    if (x.kind !== 'auto' && x.kind !== 'daily') return false;
+    var k = asofKst(now), wd = k.getUTCDay(), hm = k.getUTCHours() * 60 + k.getUTCMinutes();
+    if (wd === 0 || wd === 6 || hm < 510 || hm >= 1200) return false;
+    if (x.kind === 'daily') return now - x.t > 50 * ASOF_H;
+    var slot = Math.floor((now - 1.5 * ASOF_H) / ASOF_H) * ASOF_H;
+    for (var i = 0; i < 100; i++, slot -= ASOF_H) {
+      var s = asofKst(slot), h = s.getUTCHours(), w = s.getUTCDay();
+      if (w >= 1 && w <= 5 && h >= 7 && h <= 19) break;
+    }
+    return x.t < slot;
+  }
+  /* → { text, late } : late 1 = 수집이 늦어짐(주황), 2 = 받아 둔 지 오래됨(다시 받기 안내) */
+  function asofLine(items) {
+    items = (items || []).filter(function (x) { return x && isFinite(x.t) && x.t > 0; });
+    if (!items.length) return null;
+    var now = Date.now(), auto = [], rest = [], late = 0;
+    items.forEach(function (x) {
+      if (asofLate(x, x.got || now)) late = 1;
+      else if (!late && asofLate(x, now) && performance.now() > 60000) late = 2;   // 막 열어 새로 받는 중일 때는 안내하지 않는다
+      (x.kind === 'auto' || x.kind === 'daily' ? auto : rest).push(x.label + ' ' + asofFmt(x.t));
+    });
+    var s = (auto.length ? [auto.join(' · ') + ' 기준'] : []).concat(rest).join(' · ');
+    return { late: late, text: late === 1 ? '⚠ 업데이트가 늦어지고 있어요 · ' + s
+      : late === 2 ? '🕒 ' + s + ' · 연 지 오래됐어요, ↻ 다시 받기를 눌러 주세요' : '✅ ' + s };
+  }
+
+  window.mmsAsofLine = asofLine;
+  /* 공통 줄에 기준 시각을 보여 준다. 줄이 만들어지기 전에 불러도 window.__mmsAsof 에 남아 있다가 줄이 생길 때 그려진다 */
+  window.mmsAsof = function (items) {
+    if (items) window.__mmsAsof = items;
+    var el = document.getElementById('mmsAsof'); if (!el) return;
+    var line = asofLine(window.__mmsAsof);
+    el.hidden = !line; el.textContent = line ? line.text : '';
+    el.className = 'mms-asof' + (line && line.late === 1 ? ' late' : '');
+    el.title = '이 화면이 쓰는 자료의 기준 시각입니다. 이카운트 자료는 평일 07~19시에 매시간 업데이트됩니다.';
+  };
+  setInterval(function () { window.mmsAsof(); }, 60 * 1000);
+})();
+</script>
+<script>
 /* mmsCommonBar({ loc:'오정민매니저 › 판매현황', move:['spTop'], onReload, upload:{label, accept, onFile(file)}, canUpload:()=>Promise<boolean> }) */
 function mmsCommonBar(opt){
   const bar = document.createElement('div'); bar.className = 'mms-bar';
   const loc = document.createElement('span'); loc.className = 'mms-loc'; loc.innerHTML = '☁ <b>MMS</b> › ' + opt.loc;
   const t = document.createElement('span'); t.className = 'mms-t';
-  bar.append(loc, t);
+  const asof = document.createElement('span'); asof.id = 'mmsAsof'; asof.className = 'mms-asof'; asof.hidden = true;
+  bar.append(loc, asof, t);
   (opt.move || []).forEach(id => { const el = document.getElementById(id); if (el) t.appendChild(el); });
   let up = null, file = null;
   if (opt.upload) {
@@ -4196,6 +4266,7 @@ function mmsCommonBar(opt){
     bar.append(re);
   }
   document.body.insertBefore(bar, document.body.firstChild);
+  window.mmsAsof();
   return bar;
 }
 </script>
